@@ -480,7 +480,14 @@ const SUSP = [
 // ---------- online accounts (Firebase) ----------
 // Paste the firebaseConfig object from the Firebase console here. These keys are meant to be public;
 // the database rules are what keep players' data safe.
-const FIREBASE_CONFIG = null;
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyC2DBi4yXNetqOGMi1Crgd58a5XWlsZwdQ",
+  authDomain: "dust-line-aarin.firebaseapp.com",
+  projectId: "dust-line-aarin",
+  storageBucket: "dust-line-aarin.firebasestorage.app",
+  messagingSenderId: "650725845232",
+  appId: "1:650725845232:web:008cd9fe529259f7fafa35",
+};
 const ADMIN_NAME = 'Winner7278';            // the username that gets the admin panel
 const emailFor = n => n.toLowerCase() + '@dustline.game';
 let fb = null, user = null, profileUnsub = null, adminUnsub = null, signingUp = false, firstSnap = true;

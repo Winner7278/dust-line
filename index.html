@@ -52,7 +52,12 @@ button{font-family:inherit}
 .pop{font:400 clamp(22px,4vw,34px)/1 var(--display);color:var(--plate);text-shadow:0 3px 0 var(--accent),0 6px 14px rgba(0,0,0,.4);
   animation:pop 1.4s ease-out forwards}
 .pop.small{font-size:clamp(16px,2.6vw,22px);text-shadow:0 2px 0 var(--team),0 4px 10px rgba(0,0,0,.4)}
+.pop.gift{font:400 clamp(30px,6.5vw,60px)/1.05 var(--display);color:#1c1405;text-align:center;letter-spacing:.5px;
+  background:linear-gradient(180deg,#ffe79a,#ffb039);padding:22px 40px;border-radius:20px;border:4px solid #fff4d1;
+  text-shadow:0 2px 0 rgba(255,255,255,.45);box-shadow:0 12px 0 rgba(120,70,0,.35),0 22px 50px rgba(0,0,0,.5);
+  animation:giftpop 3.4s cubic-bezier(.2,1.35,.35,1) forwards}
 @keyframes pop{0%{opacity:0;transform:translateY(12px) scale(.9)}12%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
+@keyframes giftpop{0%{opacity:0;transform:scale(.4) rotate(-4deg)}9%{opacity:1;transform:scale(1.14) rotate(2deg)}16%{transform:scale(.98) rotate(0)}22%{transform:scale(1.04)}28%{transform:scale(1)}86%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.06) translateY(-18px)}}
 
 /* touch pad */
 .pad{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-between;
@@ -778,8 +783,9 @@ function renderMenu(){
 }
 
 function popup(text, small){
-  const d = document.createElement('div'); d.className = 'pop' + (small ? ' small' : ''); d.textContent = text;
-  $('pops').appendChild(d); setTimeout(() => d.remove(), 1450);
+  const gift = small === 'gift';
+  const d = document.createElement('div'); d.className = 'pop' + (gift ? ' gift' : small ? ' small' : ''); d.textContent = text;
+  $('pops').appendChild(d); setTimeout(() => d.remove(), gift ? 3400 : 1450);
 }
 
 // ---------- garage ----------
@@ -1126,7 +1132,7 @@ async function startSession(u){
     if (d.gift && d.gift.id){
       const key = 'dustline.gift.' + u.uid; let seen = 0;
       try { seen = +localStorage.getItem(key) || 0; } catch(e) {}
-      if (d.gift.id > seen){ popup(d.gift.text, true); try { localStorage.setItem(key, String(d.gift.id)); } catch(e) {} }
+      if (d.gift.id > seen){ popup(d.gift.text, 'gift'); try { localStorage.setItem(key, String(d.gift.id)); } catch(e) {} }
     }
     if (firstSnap){ firstSnap = false; applyLoadout(); toMenu(); }
     else if (state === 'menu') renderMenu();
@@ -1227,17 +1233,17 @@ function adminAction(p, a){
   const F = fb.F, amt = admForm.amt, bk = BIKES[admForm.bike], pt = PAINTS[admForm.paint], sp = SUSP[admForm.susp];
   const cur = p.money || 0, bikes = p.bikes || [0], paints = p.paints || [0];
   let u = null, msg = '', gift = '';
-  if (a === 'give'){ u = {money: F.increment(amt)}; msg = 'Gave $' + amt + ' to ' + p.name + '.'; gift = 'An admin gave you $' + amt.toLocaleString('en-US') + '!'; }
+  if (a === 'give'){ u = {money: F.increment(amt)}; msg = 'Gave $' + amt + ' to ' + p.name + '.'; gift = 'ADMIN GAVE YOU $' + amt.toLocaleString('en-US') + '!'; }
   if (a === 'take'){ const t = Math.min(cur, amt); u = {money: Math.max(0, cur - amt)}; msg = 'Took $' + t + ' from ' + p.name + '.'; }
   if (a === 'set'){ u = {money: amt}; msg = p.name + ' now has $' + amt + '.'; }
-  if (a === 'bikeGive'){ u = {bikes: F.arrayUnion(bk.i)}; msg = 'Gave ' + bk.name + ' to ' + p.name + '.'; gift = 'An admin gave you the ' + bk.name + '!'; }
+  if (a === 'bikeGive'){ u = {bikes: F.arrayUnion(bk.i)}; msg = 'Gave ' + bk.name + ' to ' + p.name + '.'; gift = 'ADMIN GAVE YOU THE ' + bk.name.toUpperCase() + '!'; }
   if (a === 'bikeTake'){ if (bk.i === 0) msg = 'Everyone keeps the starter bike.'; else { u = {bikes: F.arrayRemove(bk.i)}; if (p.bike === bk.i) u.bike = 0; msg = 'Took ' + bk.name + ' from ' + p.name + '.'; } }
-  if (a === 'bikeAll'){ u = {bikes: BIKES.map(b => b.i)}; msg = 'Gave every bike to ' + p.name + '.'; gift = 'An admin gave you every bike!'; }
-  if (a === 'paintGive'){ u = {paints: F.arrayUnion(admForm.paint)}; msg = 'Gave ' + pt.name + ' to ' + p.name + '.'; gift = 'An admin gave you the ' + pt.name + ' paint job!'; }
+  if (a === 'bikeAll'){ u = {bikes: BIKES.map(b => b.i)}; msg = 'Gave every bike to ' + p.name + '.'; gift = 'ADMIN GAVE YOU EVERY BIKE!'; }
+  if (a === 'paintGive'){ u = {paints: F.arrayUnion(admForm.paint)}; msg = 'Gave ' + pt.name + ' to ' + p.name + '.'; gift = 'ADMIN GAVE YOU THE ' + pt.name.toUpperCase() + ' PAINT!'; }
   if (a === 'paintTake'){ if (admForm.paint === 0) msg = 'Everyone keeps factory colours.'; else { u = {paints: F.arrayRemove(admForm.paint)}; if (p.paint === admForm.paint) u.paint = 0; msg = 'Took ' + pt.name + ' from ' + p.name + '.'; } }
-  if (a === 'paintAll'){ u = {paints: PAINTS.map((_, i) => i)}; msg = 'Gave every paint job to ' + p.name + '.'; gift = 'An admin gave you every paint job!'; }
-  if (a === 'susp'){ u = {susp: admForm.susp}; msg = p.name + ' now has ' + sp.name + ' suspension.'; gift = 'An admin set your suspension to ' + sp.name + '!'; }
-  if (a === 'unlock'){ u = {unlockAll: true}; msg = 'Every track is open for ' + p.name + '.'; gift = 'An admin unlocked every track for you!'; }
+  if (a === 'paintAll'){ u = {paints: PAINTS.map((_, i) => i)}; msg = 'Gave every paint job to ' + p.name + '.'; gift = 'ADMIN GAVE YOU EVERY PAINT JOB!'; }
+  if (a === 'susp'){ u = {susp: admForm.susp}; msg = p.name + ' now has ' + sp.name + ' suspension.'; gift = 'ADMIN GAVE YOU ' + sp.name.toUpperCase() + ' SUSPENSION!'; }
+  if (a === 'unlock'){ u = {unlockAll: true}; msg = 'Every track is open for ' + p.name + '.'; gift = 'ADMIN UNLOCKED EVERY TRACK!'; }
   if (a === 'lock'){ u = {unlockAll: false}; msg = p.name + "'s tracks are back to normal."; }
   if (!u){ $('admStatus').textContent = msg; return; }
   if (gift) u.gift = {id: Date.now(), text: gift};

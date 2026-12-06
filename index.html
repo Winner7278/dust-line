@@ -48,13 +48,13 @@ button{font-family:inherit}
 .icon span{display:flex;gap:4px}.icon span i{width:4px;height:14px;background:var(--plate);border-radius:1px}
 
 /* popups */
-#pops{position:fixed;left:0;right:0;top:28%;display:grid;justify-items:center;gap:6px;pointer-events:none;z-index:90}
+#pops{position:fixed;left:0;right:0;top:11%;display:grid;justify-items:center;gap:6px;pointer-events:none;z-index:90}
 .pop{font:400 clamp(22px,4vw,34px)/1 var(--display);color:var(--plate);text-shadow:0 3px 0 var(--accent),0 6px 14px rgba(0,0,0,.4);
   animation:pop 1.4s ease-out forwards}
 .pop.small{font-size:clamp(16px,2.6vw,22px);text-shadow:0 2px 0 var(--team),0 4px 10px rgba(0,0,0,.4)}
 .pop.gift{font:400 clamp(30px,6.5vw,60px)/1.05 var(--display);color:#1c1405;text-align:center;letter-spacing:.5px;
-  background:linear-gradient(180deg,#ffe79a,#ffb039);padding:22px 40px;border-radius:20px;border:4px solid #fff4d1;
-  text-shadow:0 2px 0 rgba(255,255,255,.45);box-shadow:0 12px 0 rgba(120,70,0,.35),0 22px 50px rgba(0,0,0,.5);
+  background:linear-gradient(180deg,#fff7b0,#ffd23c 52%,#ffb300);padding:22px 40px;border-radius:20px;border:4px solid #fffbe6;
+  text-shadow:0 2px 0 rgba(255,255,255,.55);box-shadow:0 0 0 3px rgba(255,255,255,.9),0 0 36px rgba(255,205,70,.9),0 14px 0 rgba(150,90,0,.3),0 24px 54px rgba(0,0,0,.45);
   animation:giftpop 3.4s cubic-bezier(.2,1.35,.35,1) forwards}
 @keyframes pop{0%{opacity:0;transform:translateY(12px) scale(.9)}12%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
 @keyframes giftpop{0%{opacity:0;transform:scale(.4) rotate(-4deg)}9%{opacity:1;transform:scale(1.14) rotate(2deg)}16%{transform:scale(.98) rotate(0)}22%{transform:scale(1.04)}28%{transform:scale(1)}86%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.06) translateY(-18px)}}
@@ -117,6 +117,7 @@ kbd{font:700 12px/1 var(--num);background:var(--plate);color:var(--ink);border-r
 .btn.go{background:var(--accent);color:var(--ink)}
 .btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
 .btn.light{background:var(--plate);color:var(--ink);box-shadow:0 4px 0 rgba(0,0,0,.25)}
+.btn.del{background:#c23126;color:#fff;box-shadow:0 4px 0 rgba(0,0,0,.25)}
 .btn[disabled]{opacity:.4;cursor:not-allowed}
 
 /* garage */
@@ -1222,12 +1223,22 @@ function renderAdminDetail(){
     '<div class="act"><span>Suspension</span><div class="line"><select id="admSusp" aria-label="Suspension">' + SUSP.map((x, i) => '<option value="' + i + '"' + (i === admForm.susp ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>' +
       '<button class="btn go small" data-a="susp">Set</button></div></div>' +
     '<div class="act"><span>Tracks</span><div class="line">' + (p.unlockAll ? '<button class="btn small" data-a="lock">Lock tracks again</button>' : '<button class="btn go small" data-a="unlock">Unlock every track</button>') + '</div></div>' +
+    '<div class="act"><span>Remove</span><div class="line"><button class="btn del small" data-del="1">Delete account</button></div></div>' +
     '<p class="status" id="admStatus" aria-live="polite"></p>';
   $('admAmt').addEventListener('input', e => { admForm.amt = Math.max(0, Math.floor(+e.target.value || 0)); });
   $('admBike').addEventListener('change', e => { admForm.bike = +e.target.value; });
   $('admPaint').addEventListener('change', e => { admForm.paint = +e.target.value; });
   $('admSusp').addEventListener('change', e => { admForm.susp = +e.target.value; });
   box.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => adminAction(p, b.dataset.a)));
+  box.querySelectorAll('[data-del]').forEach(b => {
+    let armed = false;
+    b.addEventListener('click', () => {
+      if (!armed){ armed = true; b.textContent = 'Really delete? Tap again'; setTimeout(() => { armed = false; b.textContent = 'Delete account'; }, 4000); return; }
+      fb.F.deleteDoc(fb.F.doc(fb.db, 'users', p.uid))
+        .then(() => { admSel = null; const s = $('admStatus'); if (s) s.textContent = (p.name || 'That account') + ' was removed.'; })
+        .catch(e => { const s = $('admStatus'); if (s){ s.textContent = "Couldn't remove (" + e.code + ")."; s.style.color = '#b3261e'; } });
+    });
+  });
 }
 function adminAction(p, a){
   const F = fb.F, amt = admForm.amt, bk = BIKES[admForm.bike], pt = PAINTS[admForm.paint], sp = SUSP[admForm.susp];

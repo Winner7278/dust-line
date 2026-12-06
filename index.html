@@ -1,0 +1,1251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dust Line</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Barlow:wght@400;600;700&family=Barlow+Condensed:wght@600;700&display=swap">
+<style>
+/* Layout: full-bleed canvas track; HUD floats on the edges; menus and garage are cream race-plate cards */
+:root{
+  --ink:#1d1430;        /* night ink, text on plates */
+  --plate:#f2e6c9;      /* number-plate cream */
+  --muted:#5a4a6a;      /* secondary text on plates */
+  --accent:#ff7a3d;     /* helmet orange */
+  --team:#25b3a1;       /* bike teal */
+  --gold:#b8862f;       /* stars and money */
+  --shade:rgba(29,20,48,.62);
+  --display:"Bowlby One", Impact, "Arial Black", sans-serif;
+  --body:"Barlow", system-ui, -apple-system, sans-serif;
+  --num:"Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+  color-scheme:dark;
+}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--ink);color:var(--plate);font-family:var(--body);overflow:hidden;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#game{position:fixed;inset:0;display:block;touch-action:none}
+button{font-family:inherit}
+
+/* HUD */
+.hud{position:fixed;top:0;left:0;right:0;display:grid;grid-template-columns:1fr auto 1fr;align-items:start;gap:12px;
+  padding-top:calc(env(safe-area-inset-top,0px) + 12px);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  pointer-events:none;text-shadow:0 1px 2px rgba(0,0,0,.45)}
+.hud-l{display:grid;gap:6px;min-width:0}
+.trk{font:700 12px/1.2 var(--body);letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar{width:min(180px,100%);height:6px;border-radius:3px;background:rgba(242,230,201,.25);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--plate)}
+.hud-c{font:700 clamp(28px,5vw,40px)/1 var(--num);font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.hud-r{display:flex;justify-content:flex-end;align-items:center;gap:12px}
+.flips{font:700 16px/1 var(--num);letter-spacing:.06em;text-transform:uppercase}
+.icon{pointer-events:auto;width:40px;height:40px;border-radius:50%;border:2px solid var(--plate);background:var(--shade);
+  display:grid;place-items:center;cursor:pointer;padding:0}
+.icon span{display:flex;gap:4px}.icon span i{width:4px;height:14px;background:var(--plate);border-radius:1px}
+
+/* popups */
+#pops{position:fixed;left:0;right:0;top:28%;display:grid;justify-items:center;gap:6px;pointer-events:none}
+.pop{font:400 clamp(22px,4vw,34px)/1 var(--display);color:var(--plate);text-shadow:0 3px 0 var(--accent),0 6px 14px rgba(0,0,0,.4);
+  animation:pop 1.4s ease-out forwards}
+.pop.small{font-size:clamp(16px,2.6vw,22px);text-shadow:0 2px 0 var(--team),0 4px 10px rgba(0,0,0,.4)}
+@keyframes pop{0%{opacity:0;transform:translateY(12px) scale(.9)}12%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
+
+/* touch pad */
+.pad{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-between;
+  padding-bottom:calc(env(safe-area-inset-bottom,0px) + 16px);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.pad .grp{display:flex;gap:12px}
+.pad button{width:72px;height:72px;border-radius:20px;border:2px solid rgba(242,230,201,.7);background:var(--shade);color:var(--plate);
+  font:700 13px/1 var(--body);letter-spacing:.08em;text-transform:uppercase;touch-action:none}
+.pad button.on{background:var(--plate);color:var(--ink)}
+.pad button.gas{width:88px;border-color:var(--accent)}
+@media (max-width:480px){.pad .grp{gap:8px}.pad button{width:58px;height:62px;font-size:11px}.pad button.gas{width:70px}}
+
+/* overlays */
+.ov{position:fixed;inset:0;display:grid;place-items:center;overflow:auto;background:var(--shade);
+  padding-top:calc(env(safe-area-inset-top,0px) + 24px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 24px);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.ov.clear{background:linear-gradient(180deg,rgba(29,20,48,.2),rgba(29,20,48,.72))}
+.panel{width:100%;max-width:980px;display:grid;gap:18px}
+.topbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.brand h1{margin:0;font:400 clamp(40px,8vw,80px)/.9 var(--display);letter-spacing:.01em;color:var(--plate);
+  text-shadow:0 5px 0 var(--accent),0 12px 30px rgba(0,0,0,.35)}
+.wallet{display:flex;align-items:center;gap:10px}
+.money{font:700 24px/1 var(--num);font-variant-numeric:tabular-nums;background:var(--plate);color:var(--ink);border-radius:999px;padding:8px 14px;
+  box-shadow:0 4px 0 rgba(0,0,0,.25)}
+.money b{color:var(--gold)}
+.zones{display:flex;flex-wrap:wrap;gap:8px}
+.zone{all:unset;box-sizing:border-box;cursor:pointer;padding:10px 14px;border-radius:12px;background:rgba(29,20,48,.55);color:var(--plate);
+  display:grid;gap:3px;min-width:150px;border:2px solid transparent}
+.zone .zn{font:400 16px/1 var(--display)}
+.zone .zp{font:600 12px/1.2 var(--num);letter-spacing:.06em;text-transform:uppercase;opacity:.85}
+.zone[aria-pressed="true"]{background:var(--plate);color:var(--ink)}
+.zone[aria-disabled="true"]{opacity:.5;cursor:not-allowed}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.card{all:unset;box-sizing:border-box;cursor:pointer;background:var(--plate);color:var(--ink);border-radius:14px;padding:12px 14px 14px;
+  display:grid;gap:5px;box-shadow:0 6px 0 rgba(0,0,0,.25);transition:transform .12s}
+.card:hover{transform:translateY(-3px)}
+.card:focus-visible,.btn:focus-visible,.icon:focus-visible,.zone:focus-visible,.tab:focus-visible,.item:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.card[aria-disabled="true"]{opacity:.45;cursor:not-allowed;transform:none}
+.card .top{display:flex;justify-content:space-between;align-items:baseline}
+.card .no{font:400 34px/1 var(--display)}
+.card .stars{font-size:18px;letter-spacing:2px;color:var(--gold)}
+.card .nm{font:700 18px/1.1 var(--body)}
+.card .meta{font:600 13px/1.3 var(--num);letter-spacing:.04em;text-transform:uppercase;color:var(--muted);font-variant-numeric:tabular-nums}
+.how{display:flex;flex-wrap:wrap;gap:8px 20px;font:600 14px/1.6 var(--body)}
+kbd{font:700 12px/1 var(--num);background:var(--plate);color:var(--ink);border-radius:5px;padding:3px 6px;margin-right:4px;box-shadow:0 2px 0 rgba(0,0,0,.3)}
+.box{background:var(--plate);color:var(--ink);border-radius:16px;padding:22px 24px;max-width:460px;width:100%;justify-self:center;display:grid;gap:14px;box-shadow:0 8px 0 rgba(0,0,0,.25)}
+.box h2{margin:0;font:400 44px/1 var(--display);color:var(--ink)}
+.box p{margin:0;font:600 16px/1.4 var(--body)}
+.rows{display:grid;gap:6px;font:700 18px/1.2 var(--num);font-variant-numeric:tabular-nums;letter-spacing:.03em}
+.rows div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px dashed rgba(29,20,48,.25);padding-bottom:6px}
+.rows .big{font-size:26px;border:0}
+.rows .cash{color:var(--gold)}
+.medal{font:400 22px/1 var(--display);color:var(--gold)}
+.btns{display:flex;flex-wrap:wrap;gap:10px}
+.btn{all:unset;box-sizing:border-box;cursor:pointer;padding:12px 18px;border-radius:10px;font:700 15px/1 var(--body);letter-spacing:.04em;
+  background:var(--ink);color:var(--plate);text-align:center}
+.btn.go{background:var(--accent);color:var(--ink)}
+.btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+.btn.light{background:var(--plate);color:var(--ink);box-shadow:0 4px 0 rgba(0,0,0,.25)}
+.btn[disabled]{opacity:.4;cursor:not-allowed}
+
+/* garage */
+.garage{background:var(--plate);color:var(--ink);border-radius:18px;padding:18px;width:100%;max-width:1040px;display:grid;gap:14px;box-shadow:0 8px 0 rgba(0,0,0,.25)}
+.ghead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
+.ghead h2{margin:0;font:400 36px/1 var(--display)}
+.ghead .money{box-shadow:none;background:var(--ink);color:var(--plate)}
+.show{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;align-items:center}
+@media (max-width:700px){.show{grid-template-columns:minmax(0,1fr)}}
+.show>*,.garage,.panel{min-width:0}
+.ov>*{min-width:0}
+#preview{width:100%;height:clamp(150px,28vh,250px);border-radius:12px;background:#e7d8b6;display:block}
+.spec{display:grid;gap:8px;min-width:0}
+.spec h3{margin:0;font:400 26px/1.05 var(--display)}
+.spec .cls{font:700 12px/1 var(--num);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.stat{display:grid;grid-template-columns:78px 1fr 40px;align-items:center;gap:8px;font:700 13px/1 var(--num);letter-spacing:.05em;text-transform:uppercase;font-variant-numeric:tabular-nums}
+.stat .track{height:8px;border-radius:4px;background:rgba(29,20,48,.14);overflow:hidden}
+.stat .track i{display:block;height:100%;background:var(--ink)}
+.stat .track i.up{background:var(--team)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{all:unset;cursor:pointer;padding:9px 14px;border-radius:999px;font:700 14px/1 var(--body);box-shadow:inset 0 0 0 2px var(--ink)}
+.tab[aria-selected="true"]{background:var(--ink);color:var(--plate)}
+.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;max-height:min(42vh,420px);overflow:auto;padding:4px}
+.item{all:unset;box-sizing:border-box;cursor:pointer;border-radius:12px;padding:10px 12px;background:#fffaf0;box-shadow:inset 0 0 0 2px rgba(29,20,48,.12);display:grid;gap:4px}
+.item[aria-pressed="true"]{box-shadow:inset 0 0 0 3px var(--ink)}
+.item .in{font:700 15px/1.15 var(--body)}
+.item .ip{font:700 14px/1 var(--num);letter-spacing:.04em;font-variant-numeric:tabular-nums}
+.item .ip.own{color:var(--team)}
+.item .ip.eq{color:var(--accent)}
+.item .ip.price{color:var(--gold)}
+.item .ip.lock{color:var(--muted)}
+.sw{display:flex;gap:4px}.sw i{width:16px;height:16px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
+.gfoot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
+.gnote{font:600 14px/1.4 var(--body);color:var(--muted)}
+/* accounts + admin */
+.auth{max-width:400px}
+.form{display:grid;gap:8px}
+.form label{font:700 13px/1 var(--num);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.form input,.adm input,.adm select{font:600 16px/1.2 var(--body);padding:10px 12px;border-radius:10px;border:2px solid rgba(29,20,48,.25);background:#fffaf0;color:var(--ink);min-width:0}
+.form input:focus-visible,.adm input:focus-visible,.adm select:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+.err{color:#b3261e;font:700 14px/1.35 var(--body)!important}
+.who{font:700 14px/1.2 var(--body);color:var(--plate);text-shadow:0 1px 2px rgba(0,0,0,.4)}
+.btn.small{padding:9px 12px;font-size:13px}
+.adm{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:760px){.adm{grid-template-columns:minmax(0,1fr)}}
+.plist{display:grid;gap:8px;min-width:0}
+.plist .list{display:grid;gap:6px;max-height:min(58vh,520px);overflow:auto;padding:2px}
+.prow{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:9px 11px;border-radius:10px;background:#fffaf0;box-shadow:inset 0 0 0 2px rgba(29,20,48,.1)}
+.prow[aria-pressed="true"]{box-shadow:inset 0 0 0 3px var(--ink)}
+.prow:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.prow .pn{font:700 15px/1.2 var(--body);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prow .pm{font:700 15px/1.2 var(--num);color:var(--gold);font-variant-numeric:tabular-nums}
+.prow .ps{grid-column:1/-1;font:600 12px/1.2 var(--num);letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.pdet{display:grid;gap:14px;min-width:0;background:#fffaf0;border-radius:14px;padding:16px;box-shadow:inset 0 0 0 2px rgba(29,20,48,.1)}
+.pdet h3{margin:0;font:400 28px/1 var(--display)}
+.facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.facts div{display:grid;gap:2px}
+.facts span{font:700 11px/1 var(--num);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.facts b{font:700 18px/1.1 var(--num);font-variant-numeric:tabular-nums}
+.act{display:grid;gap:6px}
+.act>span{font:700 12px/1 var(--num);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.act .line{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.act .line input{width:120px}
+.act .line select{flex:1 1 180px}
+.status{font:700 14px/1.3 var(--body);color:var(--team);min-height:1.3em}
+@media (prefers-reduced-motion:reduce){.pop{animation-duration:1.4s;animation-name:fade}@keyframes fade{0%,80%{opacity:1}100%{opacity:0}}.card{transition:none}}
+</style>
+
+</head>
+<body>
+<canvas id="game" aria-label="Dust Line track view"></canvas>
+
+<div class="hud" id="hud" hidden>
+  <div class="hud-l"><div class="trk" id="hudName">Track 01</div><div class="bar"><i id="hudBar"></i></div></div>
+  <div class="hud-c" id="hudTime">0:00.00</div>
+  <div class="hud-r"><div class="flips" id="hudFlips">Flips 0</div>
+    <button class="icon" id="btnPause" aria-label="Pause"><span><i></i><i></i></span></button></div>
+</div>
+<div id="pops" aria-live="polite"></div>
+
+<div class="pad" id="pad" hidden>
+  <div class="grp"><button data-k="back" aria-label="Lean back">◀ Lean</button><button data-k="fwd" aria-label="Lean forward">Lean ▶</button><button data-k="wheelie">Wheelie</button></div>
+  <div class="grp"><button data-k="brake">Brake</button><button data-k="gas" class="gas">Gas</button></div>
+</div>
+
+<section class="ov clear" id="ovMenu">
+  <div class="panel">
+    <div class="topbar">
+      <div class="brand"><h1>Dust Line</h1></div>
+      <div class="wallet"><span class="who" id="who"></span><button class="btn light small" id="openAdmin" hidden>Admin</button><button class="btn light small" id="logOut" hidden>Log out</button>
+        <span class="money" id="menuMoney"><b>$</b>0</span><button class="btn go" id="openGarage">Garage</button></div>
+    </div>
+    <div class="zones" id="zones" role="group" aria-label="Zones"></div>
+    <div class="grid" id="levels"></div>
+    <div class="how">
+      <span><kbd>↑</kbd><kbd>W</kbd>Gas</span>
+      <span><kbd>↓</kbd><kbd>S</kbd>Brake</span>
+      <span><kbd>←</kbd><kbd>A</kbd>Lean back</span>
+      <span><kbd>→</kbd><kbd>D</kbd>Lean forward</span>
+      <span><kbd>Shift</kbd>Wheelie</span>
+      <span><kbd>R</kbd>Checkpoint</span>
+      <span><kbd>Esc</kbd>Pause</span>
+      <span>Faster finishes earn more cash. Each landed flip takes 1 second off your time.</span>
+    </div>
+  </div>
+</section>
+
+<section class="ov clear" id="ovAuth" hidden>
+  <div class="box auth">
+    <h2>Dust Line</h2>
+    <p id="authMsg">Log in to keep your coins and bikes on any device.</p>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" id="tabLogin" aria-selected="true">Log in</button>
+      <button class="tab" role="tab" id="tabSignup" aria-selected="false">Sign up</button>
+    </div>
+    <form class="form" id="authForm" novalidate>
+      <label for="authName">Username</label>
+      <input id="authName" autocomplete="username" maxlength="16" spellcheck="false" autocapitalize="off">
+      <label for="authPass">Password</label>
+      <input id="authPass" type="password" autocomplete="current-password">
+      <p class="err" id="authErr" hidden></p>
+      <button class="btn go" id="authGo" type="submit">Log in</button>
+    </form>
+    <button class="btn ghost" id="authOffline" hidden>Play offline on this device</button>
+  </div>
+</section>
+
+<section class="ov" id="ovAdmin" hidden>
+  <div class="garage">
+    <div class="ghead"><h2>Admin</h2><span class="gnote" id="admCount">Loading players…</span><button class="btn" id="admClose">Back to tracks</button></div>
+    <div class="adm">
+      <div class="plist">
+        <label class="gnote" for="admSearch">Find a player</label>
+        <input id="admSearch" placeholder="Type a username" spellcheck="false" autocapitalize="off">
+        <div class="list" id="admList"></div>
+      </div>
+      <div class="pdet" id="admDetail"><p class="gnote">Pick a player on the left to give or take coins, bikes and paint jobs.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="ov" id="ovGarage" hidden>
+  <div class="garage">
+    <div class="ghead"><h2>Garage</h2><span class="money" id="garMoney"><b>$</b>0</span></div>
+    <div class="show">
+      <canvas id="preview" width="640" height="320" aria-label="Bike preview"></canvas>
+      <div class="spec">
+        <span class="cls" id="pvClass">Mini</span>
+        <h3 id="pvName">Pebble 50</h3>
+        <div class="stat"><span>Speed</span><span class="track"><i id="stSpd"></i></span><span id="stSpdN">0</span></div>
+        <div class="stat"><span>Accel</span><span class="track"><i id="stAcc"></i></span><span id="stAccN">0</span></div>
+        <div class="stat"><span>Flip spin</span><span class="track"><i id="stHan"></i></span><span id="stHanN">0</span></div>
+        <div class="stat"><span>Suspension</span><span class="track"><i id="stSus"></i></span><span id="stSusN">0</span></div>
+        <div class="btns"><button class="btn go" id="pvAction">Equipped</button></div>
+      </div>
+    </div>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" data-tab="bikes" aria-selected="true">Bikes</button>
+      <button class="tab" role="tab" data-tab="paint" aria-selected="false">Paint jobs</button>
+      <button class="tab" role="tab" data-tab="susp" aria-selected="false">Suspension</button>
+    </div>
+    <div class="items" id="items"></div>
+    <div class="gfoot"><span class="gnote" id="gNote">Pick a bike to see its stats.</span><button class="btn" id="closeGarage">Back to tracks</button></div>
+  </div>
+</section>
+
+<section class="ov" id="ovPause" hidden>
+  <div class="box"><h2>Paused</h2>
+    <div class="btns"><button class="btn go" id="pResume">Resume</button><button class="btn" id="pRestart">Restart track</button><button class="btn ghost" id="pMenu">Tracks</button></div>
+  </div>
+</section>
+
+<section class="ov" id="ovCrash" hidden>
+  <div class="box"><h2>Wipeout</h2><p id="crashWhy">You hit the dirt.</p>
+    <div class="btns"><button class="btn go" id="cRetry">Back to checkpoint (R)</button><button class="btn" id="cRestart">Restart track</button><button class="btn ghost" id="cMenu">Tracks</button></div>
+  </div>
+</section>
+
+<section class="ov" id="ovDone" hidden>
+  <div class="box"><h2>Finish</h2>
+    <div class="rows">
+      <div><span>Ride time</span><span id="dRaw"></span></div>
+      <div><span id="dFlipLbl">Flip bonus</span><span id="dBonus"></span></div>
+      <div class="big"><span>Final</span><span id="dFinal"></span></div>
+    </div>
+    <div class="medal" id="dMedal"></div>
+    <div class="rows">
+      <div><span>Time prize</span><span class="cash" id="cTime"></span></div>
+      <div><span>Flip cash</span><span class="cash" id="cFlip"></span></div>
+      <div id="cFirstRow"><span>First clear</span><span class="cash" id="cFirst"></span></div>
+      <div class="big"><span>Earned</span><span class="cash" id="cTotal"></span></div>
+    </div>
+    <p id="dBest"></p>
+    <div class="btns"><button class="btn go" id="dNext">Next track</button><button class="btn" id="dRetry">Ride again</button><button class="btn ghost" id="dMenu">Tracks</button></div>
+  </div>
+</section>
+
+<script>
+(() => {
+"use strict";
+// ---------- constants ----------
+const TICK = 1/120, G = 0.09, WR = 14;
+// physics of the current bike (set from the garage loadout)
+const PH = {vmax: 6.2, gas: 0.056, air: 0.2, damp: 0.12, airDamp: 0.02};
+const $ = id => document.getElementById(id);
+const cv = $('game'), mainCtx = cv.getContext('2d');
+let ctx = mainCtx;
+let W = 1200, H = 800, DPR = 1;
+function resize(){ DPR = Math.min(2, window.devicePixelRatio || 1); W = window.innerWidth || 1200; H = window.innerHeight || 800;
+  cv.width = W*DPR; cv.height = H*DPR; cv.style.width = W+'px'; cv.style.height = H+'px'; }
+window.addEventListener('resize', resize); resize();
+
+// ---------- zones ----------
+const ZONES = [
+ {name:'Dust Canyon', bg:'mesa', sky:['#231a44','#6e3566','#e2714a','#f6c27a'], sun:'#ffdc9e', glow:'255,214,150', far:'#9a4a68', near:'#5e2a50',
+  fillA:'#9b5633', fillB:'#4e2618', lip:'#d9925a', hi:'#f3bd84', haz:'#3a2218', hazHi:'rgba(214,150,100,.4)', dust:'230,170,120', hazName:'the mud pit',
+  tracks:['First Light','Whoop Valley','Mesa Steps','Canyon Gaps','Ridge Run','Sundown','Rattlesnake Bend','Red Rock Finale']},
+ {name:'Coastline', bg:'sea', sky:['#2e8fc4','#6cc3e6','#c9ecf3','#ffe2ad'], sun:'#fff7da', glow:'255,250,225', far:'#7aaebd', near:'#2a87ab',
+  fillA:'#d8ae6e', fillB:'#94683c', lip:'#f2d79c', hi:'#fff3cf', haz:'#1f7fa8', hazHi:'rgba(225,250,255,.7)', dust:'240,215,160', hazName:'the sea',
+  tracks:['Low Tide','Boardwalk','Driftwood','Sandbar Jumps','Lighthouse Hill','Coral Steps','Riptide','Shipwreck Run']},
+ {name:'Jungle Trail', bg:'canopy', sky:['#24584a','#5f9a77','#bcd9a0','#eaf0c0'], sun:'#fbf4c8', glow:'250,245,200', far:'#4a8457', near:'#1f4a35',
+  fillA:'#6a4526', fillB:'#2b1a0e', lip:'#4f9136', hi:'#93cc5c', haz:'#3d5a2a', hazHi:'rgba(170,210,120,.5)', dust:'130,100,62', hazName:'the swamp',
+  tracks:['Fern Gully','Vine Line','Root Stairs','Monsoon','Canopy Leap','Temple Steps','Mudslide','Waterfall Drop']},
+ {name:'Glacier Pass', bg:'peaks', sky:['#33467c','#7489c0','#c5d3ec','#eef3fb'], sun:'#ffffff', glow:'255,255,255', far:'#d3ddef', near:'#46607f',
+  fillA:'#c3d1e4', fillB:'#6d84a6', lip:'#f6f9ff', hi:'#ffffff', haz:'#1f4677', hazHi:'rgba(205,232,255,.7)', dust:'240,246,255', hazName:'the icy water',
+  tracks:['First Frost','Pine Drift','Ice Steps','Avalanche','Snowcap','Frozen Falls','Blizzard Line','Summit']},
+];
+
+// ---------- tracks ----------
+// Units: 10 world px = 1 metre. Up is negative y. Desert tracks 1-5 are hand-built; the rest come from a seeded generator.
+const HAND = [
+ [['flat',400],['hill',500,60],['flat',150],['table',200,60,220],['flat',250],['cp'],['slope',350,-50],['flat',200],
+  ['kicker',160,50,130,40,240],['flat',300],['whoops',3,160,26],['flat',200],['hill',600,90],['flat',300]],
+ [['flat',400],['whoops',5,130,22],['flat',200],['slope',400,-80],['flat',150],['kicker',170,55,150,45,260],['flat',200],['cp'],
+  ['whoops',6,110,20],['flat',100],['hill',500,100],['flat',200],['kicker',150,50,140,30,220],['flat',150],['whoops',4,150,30],['flat',300]],
+ [['flat',400],['stairs',6,70,12],['flat',200],['drop',70],['flat',200],['stairs',5,80,12],['table',180,50,160],['cp'],
+  ['flat',100],['drop',90],['flat',300],['kicker',170,60,160,50,260],['flat',150],['stairs',8,60,-14],['flat',250],['hill',500,80],['flat',300]],
+ [['flat',450],['kicker',150,45,120,35,220],['flat',250],['kicker',160,50,150,40,240],['flat',250],['cp'],
+  ['flat',200],['kicker',170,55,175,45,260],['flat',300],['kicker',180,60,195,50,280],['flat',350]],
+ [['flat',400],['slope',600,160],['flat',100],['hill',600,120],['slope',500,-200],['flat',250],['cp'],
+  ['kicker',170,60,160,60,260],['flat',100],['slope',600,150],['drop',120],['flat',250],['hill',700,140],['flat',150],['slope',400,-120],['flat',300]],
+];
+// seed + gold time for every track (seed unused for hand-built ones); found by test rides
+const TRACK_DATA = [[0,8.0],[0,13.1],[0,8.8],[0,6.7],[0,8.4],[6,15.4],[7,11.7],[8,14.1],[9,17.1],[10,14.7],[11,14.9],[12,17.0],[13,17.7],[14,17.7],[15,15.6],[16,15.6],[17,18.2],[18,16.3],[19,22.4],[20,21.5],[21,22.1],[22,18.9],[23,20.5],[24,19.7],[25,22.6],[26,18.8],[27,18.7],[28,19.3],[29,21.5],[30,23.8],[31,20.4],[32,23.0]];
+const NTRACKS = 32;
+
+function rng(seed){ let a = (seed*2654435761) >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ t >>> 15, t | 1);
+  t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function genOps(seed, d){
+  const r = rng(seed), ops = [['flat', 400]], n = 9 + Math.round(d*7);
+  const R = (a, b) => a + (b-a)*r();
+  let last = '';
+  for (let k = 0; k < n; k++){
+    if (k > 0 && k % 4 === 0) ops.push(['cp']);
+    const w = {hill: 3, whoops: 2 + d, table: 2, kicker: 2 + 3*d, stairs: 1 + 2*d, climb: 1 + d, dropoff: 1 + d};
+    if (last === 'kicker') w.kicker *= 0.4;
+    let tot = 0; for (const k2 in w) tot += w[k2];
+    let pick = r()*tot, f = 'hill'; for (const k2 in w){ pick -= w[k2]; if (pick <= 0){ f = k2; break; } }
+    last = f;
+    if (f === 'hill'){ const L = R(400, 700); ops.push(['hill', L, L*R(0.08, 0.1 + 0.08*d)]); }
+    else if (f === 'whoops') ops.push(['whoops', 3 + Math.floor(r()*4), R(110, 150), R(16, 20 + 10*d)]);
+    else if (f === 'table') ops.push(['table', R(180, 220), R(40, 60), R(150, 240)]);
+    else if (f === 'kicker'){ const h = R(45, 60); ops.push(['flat', 300], ['kicker', R(150, 180), h, Math.min(195, R(110, 130) + 70*d), h - R(5, 15), R(220, 280)]); }
+    else if (f === 'stairs'){ if (r() < 0.6) ops.push(['stairs', 3 + Math.floor(r()*4), R(60, 80), R(10, 12)]); else ops.push(['stairs', 4 + Math.floor(r()*4), R(55, 70), -R(10, 15)]); }
+    else if (f === 'climb'){ const L = R(450, 600); ops.push(['slope', L, L*R(0.15, 0.27)]); }
+    else if (f === 'dropoff'){ ops.push(['slope', 400, R(60, 100)], ['flat', 100], ['drop', R(60, 110)]); }
+    ops.push(['flat', R(150, 300)]);
+  }
+  ops.push(['flat', 300]);
+  return ops;
+}
+function trackOps(id){ return id < HAND.length ? HAND[id] : genOps(TRACK_DATA[id][0], id/(NTRACKS-1)); }
+const zoneOf = id => Math.floor(id/8);
+const trackName = id => ZONES[zoneOf(id)].tracks[id % 8];
+
+function buildLevel(id){
+  const P = [[-800,-500],[-799.5,0],[0,0]]; let x = 0, y = 0;
+  const hazards = [], cps = [];
+  const to = (nx, ny) => { P.push([nx, ny]); x = nx; y = ny; };
+  const ops = {
+    flat: L => to(x+L, y),
+    slope: (L, h) => { const n = Math.max(2, Math.ceil(L/30)), x0 = x, y0 = y;
+      for (let k=1;k<=n;k++){ const t=k/n; to(x0+L*t, y0 - h*(0.5-0.5*Math.cos(Math.PI*t))); } },
+    hill: (L, h) => { const n = Math.ceil(L/22), x0 = x, y0 = y;
+      for (let k=1;k<=n;k++){ const t=k/n; to(x0+L*t, y0 - h*(0.5-0.5*Math.cos(2*Math.PI*t))); } },
+    whoops: (c, L, h) => { for (let k=0;k<c;k++) ops.hill(L, h); },
+    table: (L, h, top) => { ops.slope(L, h); ops.flat(top); ops.slope(L, -h); },
+    stairs: (n, w, h) => { const r = h > 0 ? 26 : 0.5; for (let k=0;k<n;k++){ to(x+r, y-h); to(x+w-r, y); } },
+    drop: h => to(x+0.5, y+h),
+    cp: () => cps.push({x: x+40}),
+    kicker: (L, h, gap, landH, landL) => {
+      const x0 = x, y0 = y, n = Math.ceil(L/16);
+      for (let k=1;k<=n;k++){ const t=k/n; to(x0+L*t, y0 - h*t*t); }
+      const lip = x, floor = y0 + 110;
+      to(x+0.5, floor); to(x+gap, floor);
+      hazards.push({x0: lip, x1: x, y: floor});
+      const top = y0 - landH; to(x+0.5, top);
+      const lx = x, m = Math.ceil(landL/18);
+      for (let k=1;k<=m;k++){ const t=k/m; to(lx+landL*t, top + (y0-top)*(1-(1-t)*(1-t))); }
+    },
+  };
+  for (const [op, ...a] of trackOps(id)) ops[op](...a);
+  ops.flat(300); const finishX = x; ops.flat(1600); to(x+0.5, y-600);
+  const startX = 80, len = finishX - startX;
+  return {i: id, zone: zoneOf(id), name: trackName(id), pts: P, hazards, cps, finishX, startX, len, par: TRACK_DATA[id][1]};
+}
+
+// ---------- garage catalogue ----------
+// class traits: s = speed, a = acceleration, h = flip spin
+const CLASS = {mini:{s:-1,a:0,h:2,label:'Mini'}, trail:{s:0,a:-1,h:1,label:'Trail'}, mx:{s:0,a:1,h:0,label:'Motocross'},
+               enduro:{s:-1,a:2,h:-1,label:'Enduro'}, rally:{s:2,a:-1,h:-1,label:'Rally'}};
+const BIKE_LIST = [
+ ['Pebble 50','mini','#25b3a1','#1d1430'],['Scrub 65','mini','#e94f37','#f2e6c9'],['Dirtling 85','mini','#3d7dd8','#f2e6c9'],
+ ['Trailhound 110','trail','#6b8f3a','#2b2340'],['Gravel Fox 125','mx','#f08a24','#1d1430'],['Sandpiper 150','trail','#d9b25a','#3a2a1a'],
+ ['Mesa 200','enduro','#b5452f','#f2e6c9'],['Rockhopper 250','mx','#2a9d8f','#f4d35e'],['Cinder 250R','mx','#333040','#ff5d3a'],
+ ['Dune Runner 300','rally','#f2c14e','#1d1430'],['Sidewinder 300','mx','#7a3fb5','#f2e6c9'],['Badger 350','enduro','#3f4a55','#f2e6c9'],
+ ['Tumbleweed 350','trail','#c98b50','#2b1a10'],['Kestrel 400','mx','#1f6fd1','#ffd23f'],['Ironbark 450','enduro','#5b4636','#e9c46a'],
+ ['Coyote 450','mx','#d4682a','#f2e6c9'],['Monsoon 450R','mx','#2e8a64','#f2e6c9'],['Riptide 500','rally','#1aa0c8','#ffffff'],
+ ['Basalt 500','enduro','#24262d','#e63946'],['Viper 450SX','mx','#7bc043','#1d1430'],['Canyon King','rally','#a23b2a','#f4d35e'],
+ ['Thunderhead 550','enduro','#4a5ba8','#f2e6c9'],['Falcon 450 Works','mx','#f2f2f2','#d62828'],['Glacier 600','rally','#9ad1ec','#1d3557'],
+ ['Wildcat 500R','mx','#ff9f1c','#2b2340'],['Obsidian 650','enduro','#16141c','#9d4edd'],['Typhoon 500SX','mx','#00b4d8','#03045e'],
+ ['Sirocco Rally','rally','#e76f51','#264653'],['Apex 450 Factory','mx','#d00000','#ffffff'],['Stormchaser 700','rally','#5c677d','#ffd60a'],
+ ['Nightjar 500 Works','mx','#240046','#ff9e00'],['Phantom 450 Pro','mx','#e5e5e5','#14213d'],['Solar Flare','rally','#ffb703','#d62828'],
+ ['Comet X','mx','#ff006e','#3a86ff'],
+];
+const BIKES = BIKE_LIST.map(([name, cls, c1, c2], i) => {
+  const t = i/(BIKE_LIST.length-1), tr = CLASS[cls];
+  return {i, name, cls, c1, c2,
+    vmax: 6.2 + 1.35*t + tr.s*0.08,
+    gas:  0.056 + 0.02*t + tr.a*0.0025,
+    air:  0.20 + 0.07*t + tr.h*0.008,
+    price: i === 0 ? 0 : Math.round(100*Math.pow(1.21, i)/10)*10};
+});
+const PAINTS = [
+ {name:'Factory colours', price:0},
+ {name:'Desert Sun', body:'#ff7a3d', trim:'#1d1430', jersey:'#f2e6c9', helmet:'#ff7a3d', price:150},
+ {name:'Teal Wave', body:'#25b3a1', trim:'#f2e6c9', jersey:'#1d1430', helmet:'#25b3a1', price:200},
+ {name:'Midnight', body:'#1b1b2f', trim:'#4cc9f0', jersey:'#1b1b2f', helmet:'#4cc9f0', price:300},
+ {name:'Lime Rush', body:'#9ef01a', trim:'#1d1430', jersey:'#9ef01a', helmet:'#1d1430', price:350},
+ {name:'Royal Blue', body:'#2541b2', trim:'#ffd60a', jersey:'#f2f2f2', helmet:'#2541b2', price:400},
+ {name:'Crimson', body:'#c1121f', trim:'#fdf0d5', jersey:'#003049', helmet:'#c1121f', price:450},
+ {name:'Sunburst', body:'#ffd23f', trim:'#3a2a1a', jersey:'#ee4266', helmet:'#ffd23f', price:500},
+ {name:'Arctic', body:'#f8f9fa', trim:'#4895ef', jersey:'#f8f9fa', helmet:'#4895ef', price:600},
+ {name:'Gunmetal', body:'#495057', trim:'#ff6b35', jersey:'#212529', helmet:'#adb5bd', price:700},
+ {name:'Hot Pink', body:'#ff4d9d', trim:'#1d1430', jersey:'#ffffff', helmet:'#ff4d9d', price:800},
+ {name:'Purple Haze', body:'#7b2cbf', trim:'#e0aaff', jersey:'#3c096c', helmet:'#e0aaff', price:900},
+ {name:'Camo', body:'#5a6b3a', trim:'#a68a64', jersey:'#3f4a2a', helmet:'#5a6b3a', price:1000},
+ {name:'Copper', body:'#b87333', trim:'#2b1a10', jersey:'#e9c46a', helmet:'#b87333', price:1200},
+ {name:'Ice Blue', body:'#90e0ef', trim:'#03045e', jersey:'#caf0f8', helmet:'#00b4d8', price:1400},
+ {name:'Lava', body:'#1a1a1a', trim:'#ff4800', jersey:'#ff4800', helmet:'#1a1a1a', price:1600},
+ {name:'Toxic', body:'#70e000', trim:'#7209b7', jersey:'#7209b7', helmet:'#70e000', price:1900},
+ {name:'Coral Reef', body:'#ff7f6e', trim:'#00a6a6', jersey:'#ffe8d6', helmet:'#00a6a6', price:2200},
+ {name:'Jungle Cat', body:'#2d6a4f', trim:'#ffb703', jersey:'#1b4332', helmet:'#ffb703', price:2600},
+ {name:'Neon Night', body:'#0d0221', trim:'#00f5d4', jersey:'#f15bb5', helmet:'#00f5d4', price:3000},
+ {name:'Gold Rush', body:'#d4a017', trim:'#1d1430', jersey:'#1d1430', helmet:'#d4a017', price:4000},
+ {name:'Chrome', body:'#d9dde3', trim:'#6c757d', jersey:'#343a40', helmet:'#d9dde3', price:5500},
+];
+const SUSP = [
+ {name:'Stock springs', damp:0.10, airDamp:0.015, price:0, note:'Bouncy. Gets the job done.'},
+ {name:'Sport', damp:0.115, airDamp:0.02, price:400, note:'Less bounce after bumps.'},
+ {name:'Pro', damp:0.13, airDamp:0.025, price:1500, note:'Steadier landings off big jumps.'},
+ {name:'Factory', damp:0.145, airDamp:0.03, price:5000, note:'Flat and planted through whoops.'},
+ {name:'Works', damp:0.16, airDamp:0.035, price:15000, note:'Lands like it was glued down.'},
+];
+
+// ---------- online accounts (Firebase) ----------
+// Paste the firebaseConfig object from the Firebase console here. These keys are meant to be public;
+// the database rules are what keep players' data safe.
+const FIREBASE_CONFIG = null;
+const ADMIN_NAME = 'CHANGE_ME';            // the username that gets the admin panel
+const emailFor = n => n.toLowerCase() + '@dustline.game';
+let fb = null, user = null, profileUnsub = null, adminUnsub = null, signingUp = false, firstSnap = true;
+const isAdmin = () => !!(user && user.email === emailFor(ADMIN_NAME));
+async function initCloud(){
+  if (!FIREBASE_CONFIG) throw new Error('no-config');
+  const V = 'https://www.gstatic.com/firebasejs/10.12.2/';
+  const [app, auth, fs] = await Promise.all([import(V + 'firebase-app.js'), import(V + 'firebase-auth.js'), import(V + 'firebase-firestore.js')]);
+  const a = app.initializeApp(FIREBASE_CONFIG);
+  fb = {auth: auth.getAuth(a), db: fs.getFirestore(a), A: auth, F: fs};
+}
+// send a change for the signed-in player to the database (does nothing when playing offline)
+function cloudUpdate(build){
+  if (!fb || !user) return;
+  const F = fb.F, u = build(F); u.lastSeen = F.serverTimestamp();
+  F.updateDoc(F.doc(fb.db, 'users', user.uid), u).catch(e => console.warn('Save failed', e));
+}
+
+// ---------- save ----------
+let saved = {v: 2, money: 0, best: {}, bikes: [0], bike: 0, paints: [0], paint: 0, susp: 0};
+try {
+  const s2 = JSON.parse(localStorage.getItem('dustline.v2'));
+  if (s2) Object.assign(saved, s2);
+  else { const s1 = JSON.parse(localStorage.getItem('dustline.v1')); if (s1 && s1.best) for (let i = 0; i < 5; i++) if (s1.best[i] != null) saved.best[i] = s1.best[i]; }
+} catch(e) {}
+function save(){ if (user) return; try { localStorage.setItem('dustline.v2', JSON.stringify(saved)); } catch(e) {} }
+function applyLoadout(){
+  const b = BIKES[saved.bike] || BIKES[0], s = SUSP[saved.susp] || SUSP[0];
+  PH.vmax = b.vmax; PH.gas = b.gas; PH.air = b.air; PH.damp = s.damp; PH.airDamp = s.airDamp;
+}
+function colorsFor(bikeId, paintId){
+  const b = BIKES[bikeId], p = PAINTS[paintId];
+  if (!p || paintId === 0) return {body: b.c1, trim: b.c2, jersey: '#f2e6c9', helmet: '#ff7a3d', cls: b.cls};
+  return {body: p.body, trim: p.trim, jersey: p.jersey, helmet: p.helmet, cls: b.cls};
+}
+applyLoadout();
+
+// ---------- terrain queries ----------
+let T = null;
+function lowerIdx(x){ const p = T.pts; let lo = 0, hi = p.length-1;
+  while (lo < hi){ const m = (lo+hi+1)>>1; if (p[m][0] <= x) lo = m; else hi = m-1; } return lo; }
+function heightAt(x){ const p = T.pts, i = Math.min(lowerIdx(x), p.length-2), a = p[i], b = p[i+1];
+  const dx = b[0]-a[0]; if (dx < 1e-6) return Math.min(a[1], b[1]);
+  const t = Math.max(0, Math.min(1, (x-a[0])/dx)); return a[1] + (b[1]-a[1])*t; }
+
+// pushes point p out of the ground; returns averaged outward normal or null
+function pushOut(p, r){
+  const pts = T.pts; let nx = 0, ny = 0, hit = false;
+  for (let i = lowerIdx(p.x - r - 2); i < pts.length-1; i++){
+    const a = pts[i], b = pts[i+1]; if (a[0] > p.x + r + 2) break;
+    const dx = b[0]-a[0], dy = b[1]-a[1], L2 = dx*dx+dy*dy; if (L2 < 1e-9) continue;
+    const t = ((p.x-a[0])*dx + (p.y-a[1])*dy) / L2;
+    if (t >= 0 && t <= 1){
+      const L = Math.sqrt(L2), ox = dy/L, oy = -dx/L, sd = (p.x-a[0])*ox + (p.y-a[1])*oy;
+      if (sd < r && sd > -r*1.5){ const k = r - sd; p.x += ox*k; p.y += oy*k; nx += ox; ny += oy; hit = true; }
+    } else {
+      const ex = t < 0 ? a[0] : b[0], ey = t < 0 ? a[1] : b[1], ddx = p.x-ex, ddy = p.y-ey, d = Math.hypot(ddx, ddy);
+      if (d < r && d > 1e-6){ const k = r - d; p.x += ddx/d*k; p.y += ddy/d*k; nx += ddx/d; ny += ddy/d; hit = true; }
+    }
+  }
+  if (!hit) return null;
+  const l = Math.hypot(nx, ny) || 1; return {x: nx/l, y: ny/l};
+}
+function touching(p, r){ const q = {x: p.x, y: p.y}; return !!pushOut(q, r) || p.y > heightAt(p.x) + 2; }
+function inHazard(p){ for (const h of T.hazards) if (p.x > h.x0 && p.x < h.x1 && p.y > h.y - 32) return true; return false; }
+function inPit(x){ for (const h of T.hazards) if (x > h.x0 - 2 && x < h.x1 + 2) return true; return false; }
+
+// ---------- bike physics ----------
+function newBike(x){
+  const g = Math.min(heightAt(x), heightAt(x+26), heightAt(x+52)) - WR - 1;
+  const P = (dx, dy, im) => ({x: x+dx, y: g+dy, px: x+dx, py: g+dy, im});
+  const R = P(0,0,1), F = P(52,0,1), S = P(24,-30,0.6), Hd = P(32,-56,1.3);
+  const C = [[R,F,1],[R,S,.6],[F,S,.6],[S,Hd,.9],[R,Hd,.5],[F,Hd,.5]]
+    .map(([a,b,k]) => ({a, b, k, len: Math.hypot(b.x-a.x, b.y-a.y)}));
+  return {R, F, S, H: Hd, C, rA: 0, fA: 0, rV: 0, fV: 0, lean: 0, wT: 0, col: colorsFor(saved.bike, saved.paint)};
+}
+
+const keys = {gas:false, brake:false, back:false, fwd:false, wheelie:false};
+let bike = null, state = 'menu', time = 0, flips = 0, cpIdx = -1, crashed = false, crashT = 0, crashWhy = '';
+let pending = null, rot = 0, air = 0, lastAng = 0, parts = [];
+const cam = {x: 0, y: 0, z: 1};
+
+function wheelContact(w, brk){
+  const vx0 = w.x - w.px, vy0 = w.y - w.py;
+  const n = pushOut(w, WR);
+  if (!n){ if (w.y > heightAt(w.x) + 4 && !inPit(w.x)){ w.y = heightAt(w.x) - WR; w.py = w.y; } return null; }
+  let vx = vx0, vy = vy0; const vn = vx*n.x + vy*n.y;
+  if (vn < 0){ vx -= n.x*vn; vy -= n.y*vn; }
+  const tx = -n.y, ty = n.x; const vt = vx*tx + vy*ty; let dv = 0;
+  if (brk) dv -= vt*0.14;
+  dv -= vt*0.0012;
+  vx += tx*dv; vy += ty*dv;
+  w.px = w.x - vx; w.py = w.y - vy;
+  return {n, vt: vt+dv, x: w.x - n.x*WR, y: w.y - n.y*WR, tx, ty};
+}
+function bodyContact(p, r){
+  const vx = p.x-p.px, vy = p.y-p.py, n = pushOut(p, r); if (!n) return;
+  let ux = vx, uy = vy; const vn = ux*n.x + uy*n.y; if (vn < 0){ ux -= n.x*vn; uy -= n.y*vn; }
+  ux *= 0.85; uy *= 0.85; p.px = p.x-ux; p.py = p.y-uy;
+}
+function crash(why){
+  if (crashed) return; crashed = true; crashT = 0; crashWhy = why; pending = null;
+  if (state === 'play') state = 'crashed';
+}
+
+function step(){
+  const b = bike, ctl = state === 'play';
+  const gas = ctl && keys.gas, brk = (ctl && keys.brake) || state === 'done', back = ctl && keys.back, fwd = ctl && keys.fwd;
+  const pts = [b.R, b.F, b.S, b.H];
+  for (const p of pts){ const vx = (p.x-p.px)*0.9993, vy = (p.y-p.py)*0.9993; p.px = p.x; p.py = p.y; p.x += vx; p.y += vy + G; }
+  let dx = b.F.x-b.R.x, dy = b.F.y-b.R.y; const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
+  const ux = dy, uy = -dx; // "up" relative to the bike
+  // wheelie (hold Shift): while the back tyre is on the ground, balance the nose ~30° up
+  const wheelie = ctl && keys.wheelie && !crashed && heightAt(b.R.x) - b.R.y < WR + 8;
+  if (wheelie){
+    const slope = Math.atan2(heightAt(b.R.x+20) - heightAt(b.R.x-20), 40);
+    const ang = Math.atan2(dy, dx), cur = ang - slope;
+    let om = ang - Math.atan2(b.F.py-b.R.py, b.F.px-b.R.px);
+    if (om > Math.PI) om -= 2*Math.PI; if (om < -Math.PI) om += 2*Math.PI;
+    const want = Math.max(-0.02, Math.min(0.02, (-0.52 - cur)*0.08));
+    const dth = Math.max(-0.03, Math.min(0.03, want - om)), cs = Math.cos(dth), sn = Math.sin(dth);
+    let mx = 0, ms = 0;
+    for (const q of [b.F, b.S, b.H]){ const ax = q.x-b.R.x, ay = q.y-b.R.y, ox = q.x;
+      q.x = b.R.x + ax*cs - ay*sn; q.y = b.R.y + ax*sn + ay*cs; mx += (q.x-ox)/q.im; }
+    for (const q of pts) ms += 1/q.im;
+    for (const q of pts) q.px += mx/ms;
+    if (b.F.y < heightAt(b.F.x) - WR - 6){ if (++b.wT === 70) popup('Wheelie!', true); } else b.wT = 0;
+  } else b.wT = 0;
+  // lean
+  if (!crashed && !wheelie && (back || fwd)){
+    const k = (air > 3 ? PH.air : 0.04) * (back ? 1 : -1);
+    b.F.x += ux*k; b.F.y += uy*k; b.R.x -= ux*k; b.R.y -= uy*k;
+  }
+  // suspension: pitch damping, strong while a wheel is down, light in the air when not leaning
+  const leaning = !crashed && (back || fwd), damp = wheelie ? 0 : air <= 3 ? PH.damp : (leaning ? 0 : PH.airDamp);
+  if (damp){
+    const w = ((b.F.x-b.F.px)-(b.R.x-b.R.px))*ux + ((b.F.y-b.F.py)-(b.R.y-b.R.py))*uy, c = w*0.5*damp;
+    b.F.px += ux*c; b.F.py += uy*c; b.R.px -= ux*c; b.R.py -= uy*c;
+  }
+  b.lean += ((wheelie || back ? -1 : fwd ? 1 : 0) - b.lean) * 0.15;
+  // frame constraints
+  for (let it = 0; it < 6; it++) for (const c of b.C){
+    const ddx = c.b.x-c.a.x, ddy = c.b.y-c.a.y, d = Math.hypot(ddx, ddy) || 1e-6;
+    const diff = (d - c.len)/d * c.k, tot = c.a.im + c.b.im;
+    c.a.x += ddx*diff*c.a.im/tot; c.a.y += ddy*diff*c.a.im/tot;
+    c.b.x -= ddx*diff*c.b.im/tot; c.b.y -= ddy*diff*c.b.im/tot;
+  }
+  // ground
+  const rC = wheelContact(b.R, brk), fC = wheelContact(b.F, brk);
+  // engine: accelerate the whole bike + rider along the ground under the back tyre
+  let drive = rC && rC.n.y < -0.3 ? rC : null;
+  if (!drive && wheelie){ const sl = Math.atan2(heightAt(b.R.x+20) - heightAt(b.R.x-20), 40), tx = Math.cos(sl), ty = Math.sin(sl);
+    drive = {tx, ty, vt: (b.R.x-b.R.px)*tx + (b.R.y-b.R.py)*ty}; }
+  if (gas && drive && drive.vt < PH.vmax) for (const p of pts){ p.px -= drive.tx*PH.gas; p.py -= drive.ty*PH.gas; }
+  if (!crashed){
+    if (touching(b.H, 9) || touching(b.S, 6)) crash('Your helmet hit the ground. Lean to land on your wheels.');
+    else if (inHazard(b.R) || inHazard(b.F)) crash('You came up short and landed in ' + ZONES[T.zone].hazName + '. Carry more speed into the jump.');
+    else if (b.R.y > 6000) crash('You fell off the track.');
+  }
+  if (crashed){ bodyContact(b.H, 9); bodyContact(b.S, 7); crashT++; if (crashT === 70 && state === 'crashed') showCrash(); }
+  // wheel spin (visual)
+  b.rV = rC ? rC.vt : (gas ? Math.min(PH.vmax, b.rV + 0.2) : b.rV*0.99); b.rA += b.rV/WR;
+  b.fV = fC ? fC.vt : b.fV*0.99; b.fA += b.fV/WR;
+  // dust
+  if (rC && (gas || Math.abs(rC.vt) > 3) && Math.random() < 0.5){
+    parts.push({x: rC.x, y: rC.y-2, vx: -rC.tx*(1+Math.random()*2) + (Math.random()-.5), vy: -rC.ty*1.5 - Math.random()*1.5, life: 50+Math.random()*30, r: 2+Math.random()*4});
+  }
+  for (const p of parts){ p.x += p.vx; p.y += p.vy; p.vx *= .96; p.vy = p.vy*.96 + .02; p.life--; p.r += .05; }
+  if (parts.length > 260 || (parts.length && parts[0].life <= 0)) parts = parts.filter(p => p.life > 0);
+  // flips
+  const grounded = !!(rC || fC), ang = Math.atan2(dy, dx);
+  let da = ang - lastAng; if (da > Math.PI) da -= 2*Math.PI; if (da < -Math.PI) da += 2*Math.PI; lastAng = ang;
+  if (!grounded){ air++; if (air > 3) rot += da; }
+  else {
+    if (air > 20 && !crashed){ const n = Math.floor((Math.abs(rot) + 0.9) / (2*Math.PI)); if (n > 0) pending = {n, dir: rot < 0 ? 'Backflip' : 'Frontflip', t: 0}; }
+    air = 0; rot = 0;
+  }
+  if (pending && !crashed && ++pending.t > 30){ flips += pending.n; popup((pending.n > 1 ? pending.n+'× ' : '') + pending.dir + '!  −' + pending.n + '.0s'); pending = null; }
+  // progress
+  if (state === 'play' || state === 'crashed') time += TICK;
+  const cx = (b.R.x + b.F.x)/2;
+  if (!crashed){
+    while (cpIdx+1 < T.cps.length && cx > T.cps[cpIdx+1].x){ cpIdx++; popup('Checkpoint', true); }
+    if (state === 'play' && b.F.x > T.finishX) finish();
+  }
+  // camera
+  const vx = ((b.R.x-b.R.px)+(b.F.x-b.F.px))/2, vy = ((b.R.y-b.R.py)+(b.F.y-b.F.py))/2;
+  const sp = Math.hypot(vx, vy), baseZ = Math.max(0.55, Math.min(1.6, Math.min(H/700, W/900)*1.1));
+  cam.z += (baseZ*(1 - Math.min(.25, sp/7*.22)) - cam.z)*0.02;
+  cam.x += (cx + vx*28 - cam.x)*0.08;
+  cam.y += ((b.R.y+b.F.y)/2 - 50 + vy*10 - cam.y)*0.08;
+}
+
+// ---------- flow ----------
+const unlocked = i => i === 0 || !!saved.unlockAll || saved.best[i-1] != null;
+const zoneOpen = z => unlocked(z*8);
+function fmt(s){ s = Math.max(0, s); const m = Math.floor(s/60), r = s - m*60; return m + ':' + (r < 10 ? '0' : '') + r.toFixed(2); }
+const money = n => '$' + Math.round(n).toLocaleString('en-US');
+const medalFor = (lv, t) => t <= lv.par ? 3 : t <= lv.par*1.3 ? 2 : 1;
+const starStr = n => '★'.repeat(n) + '☆'.repeat(3-n);
+const pad2 = n => (n < 10 ? '0' : '') + n;
+
+function showOnly(id){ for (const o of ['ovMenu','ovPause','ovCrash','ovDone','ovGarage','ovAuth','ovAdmin']) $(o).hidden = o !== id; }
+function setPlayUI(on){ $('hud').hidden = !on; $('pad').hidden = !(on && touchUI); }
+
+function startLevel(i){
+  applyLoadout();
+  T = buildLevel(i); time = 0; flips = 0; cpIdx = -1; parts = [];
+  respawn();
+  cam.x = (bike.R.x+bike.F.x)/2 + 120; cam.y = bike.R.y - 50; cam.z = Math.max(0.55, Math.min(1.6, Math.min(H/700, W/900)*1.1));
+  $('hudName').textContent = ZONES[T.zone].name + ' · ' + pad2(i%8+1) + ' ' + T.name;
+}
+function respawn(){
+  const x = cpIdx >= 0 ? T.cps[cpIdx].x : T.startX;
+  bike = newBike(x); crashed = false; crashT = 0; rot = 0; air = 0; pending = null; lastAng = 0;
+  for (const k in keys) keys[k] = false; syncPad();
+  state = 'play'; showOnly(null); setPlayUI(true);
+}
+function showCrash(){ $('crashWhy').textContent = crashWhy; $('cRetry').textContent = cpIdx >= 0 ? 'Back to checkpoint (R)' : 'Try again (R)'; showOnly('ovCrash'); }
+
+// cash: faster runs pay more; first clear pays a bonus
+function payout(id, final, nFlips, first){
+  const base = 60 + 14*id, ratio = T.par / Math.max(1, final);
+  const timeCash = Math.round(base * Math.max(0.35, Math.min(2.2, ratio*ratio)));
+  const flipCash = nFlips*15, firstCash = first ? 100 + 25*id : 0;
+  return {timeCash, flipCash, firstCash, total: timeCash + flipCash + firstCash};
+}
+function finish(){
+  state = 'done'; setPlayUI(false);
+  const final = Math.max(0, time - flips), m = medalFor(T, final), prev = saved.best[T.i];
+  const isBest = prev == null || final < prev, first = prev == null;
+  const pay = payout(T.i, final, flips, first);
+  saved.money += pay.total;
+  if (isBest) saved.best[T.i] = final;
+  save();
+  const tid = T.i;
+  cloudUpdate(F => { const u = {money: F.increment(pay.total)}; if (isBest) u['best.' + tid] = final; return u; });
+  $('dRaw').textContent = fmt(time);
+  $('dFlipLbl').textContent = 'Flip bonus (' + flips + (flips === 1 ? ' flip)' : ' flips)');
+  $('dBonus').textContent = '−' + flips.toFixed(1) + 's';
+  $('dFinal').textContent = fmt(final);
+  $('dMedal').textContent = starStr(m) + '  ' + ['','Bronze','Silver','Gold'][m];
+  $('cTime').textContent = money(pay.timeCash); $('cFlip').textContent = money(pay.flipCash);
+  $('cFirstRow').hidden = !first; $('cFirst').textContent = money(pay.firstCash); $('cTotal').textContent = '+' + money(pay.total);
+  const nextZone = T.i % 8 === 7 && T.i + 1 < NTRACKS;
+  $('dBest').textContent = (nextZone && first ? ZONES[zoneOf(T.i+1)].name + ' is now open! ' : '') +
+    (isBest ? 'New best time. ' : 'Best ' + fmt(prev) + '. ') + 'Gold is ' + fmt(T.par) + ' or faster.';
+  $('dNext').hidden = T.i >= NTRACKS-1;
+  $('dNext').textContent = nextZone ? 'Ride to ' + ZONES[zoneOf(T.i+1)].name : 'Next track';
+  setTimeout(() => { if (state === 'done') showOnly('ovDone'); }, 900);
+}
+let menuZone = 0;
+function previewZone(z){ T = buildLevel(z*8); bike = null; parts = []; cam.x = 0; cam.y = -80; cam.z = Math.max(0.55, Math.min(1.4, H/760)); }
+function toMenu(zone){
+  state = 'menu'; setPlayUI(false);
+  if (zone != null) menuZone = zone; else { menuZone = 0; for (let z = 0; z < 4; z++) if (zoneOpen(z)) menuZone = z; }
+  renderMenu(); showOnly('ovMenu'); previewZone(menuZone);
+}
+function pause(){ if (state !== 'play') return; state = 'paused'; showOnly('ovPause'); }
+function resume(){ if (state !== 'paused') return; state = 'play'; showOnly(null); }
+
+function renderMenu(){
+  $('menuMoney').innerHTML = '<b>$</b>' + Math.round(saved.money).toLocaleString('en-US');
+  $('who').textContent = user ? (saved.name || '') : 'Playing offline';
+  $('logOut').hidden = !user; $('openAdmin').hidden = !isAdmin();
+  const zs = $('zones'); zs.innerHTML = '';
+  ZONES.forEach((z, k) => {
+    let done = 0; for (let i = 0; i < 8; i++) if (saved.best[k*8+i] != null) done++;
+    const open = zoneOpen(k), b = document.createElement('button');
+    b.className = 'zone'; b.setAttribute('aria-pressed', k === menuZone ? 'true' : 'false'); b.setAttribute('aria-disabled', open ? 'false' : 'true');
+    b.innerHTML = '<span class="zn"></span><span class="zp">' + (open ? done + ' / 8 cleared' : 'Clear ' + ZONES[k-1].tracks[7] + ' to open') + '</span>';
+    b.querySelector('.zn').textContent = z.name;
+    b.addEventListener('click', () => { if (!open) return; menuZone = k; renderMenu(); previewZone(k); });
+    zs.appendChild(b);
+  });
+  const g = $('levels'); g.innerHTML = '';
+  for (let n = 0; n < 8; n++){
+    const i = menuZone*8 + n, lv = buildLevel(i), best = saved.best[i], open = unlocked(i);
+    const b = document.createElement('button'); b.className = 'card'; b.id = 'lvl' + i;
+    b.setAttribute('aria-disabled', open ? 'false' : 'true');
+    b.innerHTML = '<div class="top"><span class="no">' + pad2(n+1) + '</span><span class="stars">' + (best != null ? starStr(medalFor(lv, best)) : '') + '</span></div>' +
+      '<div class="nm"></div><div class="meta">' + (lv.len/10/1000).toFixed(2) + ' km · Gold ' + fmt(lv.par) + '</div>' +
+      '<div class="meta">' + (open ? (best != null ? 'Best ' + fmt(best) : 'Not ridden yet') : 'Clear track ' + pad2(n) + ' to unlock') + '</div>';
+    b.querySelector('.nm').textContent = lv.name;
+    b.addEventListener('click', () => { if (unlocked(i)) startLevel(i); });
+    g.appendChild(b);
+  }
+}
+
+function popup(text, small){
+  const d = document.createElement('div'); d.className = 'pop' + (small ? ' small' : ''); d.textContent = text;
+  $('pops').appendChild(d); setTimeout(() => d.remove(), 1450);
+}
+
+// ---------- garage ----------
+let gTab = 'bikes', gSel = {bikes: 0, paint: 0, susp: 0};
+const pvCtx = $('preview').getContext('2d');
+function openGarage(){ gSel = {bikes: saved.bike, paint: saved.paint, susp: saved.susp}; state = 'garage'; showOnly('ovGarage'); renderGarage(); }
+function closeGarage(){ applyLoadout(); toMenu(menuZone); }
+function pct(v, lo, hi){ return Math.max(4, Math.min(100, (v-lo)/(hi-lo)*100)); }
+function renderGarage(){
+  $('garMoney').innerHTML = '<b>$</b>' + Math.round(saved.money).toLocaleString('en-US');
+  document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', t.dataset.tab === gTab ? 'true' : 'false'));
+  const list = $('items'); list.innerHTML = '';
+  const add = (html, sel, onClick) => { const b = document.createElement('button'); b.className = 'item'; b.setAttribute('aria-pressed', sel ? 'true' : 'false');
+    b.innerHTML = html; b.addEventListener('click', onClick); list.appendChild(b); return b; };
+  const tag = (owned, equipped, price, locked) => equipped ? '<span class="ip eq">Equipped</span>' : owned ? '<span class="ip own">Owned</span>' :
+    locked ? '<span class="ip lock">' + locked + '</span>' : '<span class="ip price">' + money(price) + '</span>';
+  if (gTab === 'bikes') BIKES.forEach(b => {
+    const it = add('<span class="sw"><i style="background:' + b.c1 + '"></i><i style="background:' + b.c2 + '"></i></span><span class="in"></span>' +
+      '<span class="cls" style="font:700 11px/1 var(--num);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)">' + CLASS[b.cls].label + '</span>' +
+      tag(saved.bikes.includes(b.i), saved.bike === b.i, b.price), gSel.bikes === b.i, () => { gSel.bikes = b.i; renderGarage(); });
+    it.querySelector('.in').textContent = b.name;
+  });
+  if (gTab === 'paint') PAINTS.forEach((p, i) => {
+    const c = colorsFor(gSel.bikes, i);
+    const it = add('<span class="sw"><i style="background:' + c.body + '"></i><i style="background:' + c.trim + '"></i><i style="background:' + c.jersey + '"></i><i style="background:' + c.helmet + '"></i></span>' +
+      '<span class="in"></span>' + tag(saved.paints.includes(i), saved.paint === i, p.price), gSel.paint === i, () => { gSel.paint = i; renderGarage(); });
+    it.querySelector('.in').textContent = p.name;
+  });
+  if (gTab === 'susp') SUSP.forEach((s, i) => {
+    const locked = i > saved.susp + 1 ? 'Buy ' + SUSP[i-1].name + ' first' : '';
+    const it = add('<span class="in"></span><span class="cls" style="font:600 13px/1.3 var(--body);color:var(--muted)"></span>' +
+      tag(i <= saved.susp, i === saved.susp, s.price, locked), gSel.susp === i, () => { gSel.susp = i; renderGarage(); });
+    it.querySelector('.in').textContent = s.name; it.querySelector('.cls').textContent = s.note;
+  });
+  // preview + action
+  const bk = BIKES[gTab === 'bikes' ? gSel.bikes : saved.bike], pnt = gTab === 'paint' ? gSel.paint : saved.paint, sp = gTab === 'susp' ? gSel.susp : saved.susp;
+  const cur = BIKES[saved.bike];
+  $('pvClass').textContent = CLASS[bk.cls].label + (gTab === 'paint' ? ' · ' + PAINTS[pnt].name : '');
+  $('pvName').textContent = bk.name;
+  const bar = (id, v, lo, hi, ref) => { const e = $(id); e.style.width = pct(v, lo, hi) + '%'; e.className = v > ref + 1e-9 ? 'up' : ''; $(id + 'N').textContent = Math.round(pct(v, lo, hi)); };
+  bar('stSpd', bk.vmax, 5.8, 7.8, cur.vmax); bar('stAcc', bk.gas, 0.048, 0.08, cur.gas); bar('stHan', bk.air, 0.17, 0.29, cur.air);
+  bar('stSus', SUSP[sp].damp, 0.09, 0.16, SUSP[saved.susp].damp);
+  drawPreview(colorsFor(bk.i, pnt));
+  const act = $('pvAction'); let label = 'Equipped', can = false, fn = null, note = '';
+  if (gTab === 'bikes'){
+    const own = saved.bikes.includes(bk.i);
+    if (saved.bike === bk.i){ note = 'This is the bike you ride.'; }
+    else if (own){ label = 'Ride this bike'; can = true; fn = () => { saved.bike = bk.i; cloudUpdate(() => ({bike: bk.i})); }; }
+    else { label = 'Buy for ' + money(bk.price); can = saved.money >= bk.price; fn = () => { saved.money -= bk.price; saved.bikes.push(bk.i); saved.bike = bk.i; cloudUpdate(F => ({money: F.increment(-bk.price), bikes: F.arrayUnion(bk.i), bike: bk.i})); };
+      note = can ? 'Buying it also puts you on it.' : 'You need ' + money(bk.price - saved.money) + ' more. Faster runs pay more.'; }
+  } else if (gTab === 'paint'){
+    const p = PAINTS[pnt], own = saved.paints.includes(pnt);
+    if (saved.paint === pnt) note = 'Paint jobs fit every bike.';
+    else if (own){ label = 'Use this paint'; can = true; fn = () => { saved.paint = pnt; cloudUpdate(() => ({paint: pnt})); }; }
+    else { label = 'Buy for ' + money(p.price); can = saved.money >= p.price; fn = () => { saved.money -= p.price; saved.paints.push(pnt); saved.paint = pnt; cloudUpdate(F => ({money: F.increment(-p.price), paints: F.arrayUnion(pnt), paint: pnt})); };
+      note = can ? 'Paint jobs fit every bike.' : 'You need ' + money(p.price - saved.money) + ' more.'; }
+  } else {
+    const s = SUSP[sp];
+    if (sp <= saved.susp){ label = sp === saved.susp ? 'Installed' : 'Already upgraded'; note = 'Suspension works on every bike.'; }
+    else if (sp > saved.susp + 1){ label = 'Locked'; note = 'Upgrade one step at a time.'; }
+    else { label = 'Upgrade for ' + money(s.price); can = saved.money >= s.price; fn = () => { saved.money -= s.price; saved.susp = sp; cloudUpdate(F => ({money: F.increment(-s.price), susp: sp})); };
+      note = can ? s.note : 'You need ' + money(s.price - saved.money) + ' more.'; }
+  }
+  act.textContent = label; act.disabled = !can; act.onclick = fn && can ? () => { fn(); save(); applyLoadout(); renderGarage(); popup(label.startsWith('Buy') || label.startsWith('Upgrade') ? 'Bought!' : 'Equipped', true); } : null;
+  $('gNote').textContent = note || 'Pick something to see it on the bike.';
+}
+function drawPreview(col){
+  const c = $('preview'), rect = c.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (rect.width > 0){ c.width = Math.round(rect.width*dpr); c.height = Math.round(rect.height*dpr); }
+  const w = c.width, h = c.height;
+  pvCtx.setTransform(1,0,0,1,0,0);
+  const g = pvCtx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#f6ead0'); g.addColorStop(1, '#e2cfa6');
+  pvCtx.fillStyle = g; pvCtx.fillRect(0, 0, w, h);
+  pvCtx.fillStyle = '#cdb48a'; pvCtx.fillRect(0, h*0.78, w, h*0.22);
+  const sc = Math.min(w/120, h*0.74/80);
+  pvCtx.fillStyle = 'rgba(29,20,48,.12)'; pvCtx.beginPath(); pvCtx.ellipse(w/2, h*0.78, 44*sc, 3*sc, 0, 0, Math.PI*2); pvCtx.fill();
+  const ox = w/2 - 26*sc, oy = h*0.78 - WR*sc;
+  pvCtx.setTransform(sc, 0, 0, sc, ox, oy);
+  const P = (x, y) => ({x, y});
+  const fake = {R: P(0,0), F: P(52,0), S: P(24,-30), H: P(32,-56), rA: 0.3, fA: 1.1, lean: 0, col};
+  ctx = pvCtx; drawBike(fake); ctx = mainCtx;
+  pvCtx.setTransform(1,0,0,1,0,0);
+}
+
+// ---------- input ----------
+const KM = {ArrowUp:'gas', KeyW:'gas', ArrowDown:'brake', KeyS:'brake', ArrowLeft:'back', KeyA:'back', ArrowRight:'fwd', KeyD:'fwd', ShiftLeft:'wheelie', ShiftRight:'wheelie'};
+window.addEventListener('keydown', e => {
+  const k = KM[e.code];
+  if (k){ if (state === 'play' || state === 'crashed') e.preventDefault(); keys[k] = true; return; }
+  if (e.code === 'KeyR' && (state === 'play' || state === 'crashed')){ e.preventDefault(); respawn(); }
+  else if (e.code === 'Escape' || e.code === 'KeyP'){ if (state === 'play') pause(); else if (state === 'paused') resume(); else if (state === 'garage' && e.code === 'Escape') closeGarage(); else if (state === 'admin' && e.code === 'Escape') closeAdmin(); }
+  else if (e.code === 'Enter' && state === 'done' && !$('ovDone').hidden){ startLevel(T.i); }
+});
+window.addEventListener('keyup', e => { const k = KM[e.code]; if (k) keys[k] = false; });
+window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; syncPad(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+
+let touchUI = false;
+try { touchUI = window.matchMedia('(pointer: coarse)').matches; } catch(e) {}
+function syncPad(){ document.querySelectorAll('#pad button').forEach(b => b.classList.toggle('on', !!keys[b.dataset.k])); }
+document.querySelectorAll('#pad button').forEach(b => {
+  const k = b.dataset.k;
+  const on = e => { e.preventDefault(); keys[k] = true; try { b.setPointerCapture(e.pointerId); } catch(_) {} syncPad(); };
+  const off = () => { keys[k] = false; syncPad(); };
+  b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('lostpointercapture', off);
+  b.addEventListener('contextmenu', e => e.preventDefault());
+});
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => { gTab = t.dataset.tab; renderGarage(); }));
+$('openGarage').addEventListener('click', openGarage);
+$('closeGarage').addEventListener('click', closeGarage);
+$('btnPause').addEventListener('click', pause);
+$('pResume').addEventListener('click', resume);
+$('pRestart').addEventListener('click', () => startLevel(T.i));
+$('pMenu').addEventListener('click', () => toMenu(T.zone));
+$('cRetry').addEventListener('click', respawn);
+$('cRestart').addEventListener('click', () => startLevel(T.i));
+$('cMenu').addEventListener('click', () => toMenu(T.zone));
+$('dNext').addEventListener('click', () => startLevel(T.i+1));
+$('dRetry').addEventListener('click', () => startLevel(T.i));
+$('dMenu').addEventListener('click', () => toMenu(T.zone));
+
+// ---------- drawing ----------
+function ridge(x, s){ return Math.sin(x*0.0021+s)*60 + Math.sin(x*0.0057+s*2.1)*35 + Math.sin(x*0.013+s*3.3)*18; }
+const tri = t => { const f = ((t % 1) + 1) % 1; return 1 - Math.abs(f*2 - 1); };
+const SHAPES = {
+  mesaFar: (x) => Math.min(ridge(x, 1.3) + 60, 85), mesaNear: (x) => Math.min(ridge(x, 4.7) + 60, 70),
+  island: (x) => Math.max(0, ridge(x, 2.2)*0.7 - 8),
+  canopyFar: (x) => 90 + 26*Math.abs(Math.sin(x*0.018)) + 18*Math.abs(Math.sin(x*0.043+1)) + ridge(x, 3)*0.3,
+  canopyNear: (x) => 70 + 30*Math.abs(Math.sin(x*0.025+2)) + 16*Math.abs(Math.sin(x*0.061)) + ridge(x, 6)*0.25,
+  peaksFar: (x) => 70 + 110*tri(x*0.0032) + 45*tri(x*0.0091+0.3),
+  pines: (x) => 35 + 34*tri(x/26) + ridge(x, 5)*0.35,
+};
+function layer(par, base, sc, col, fn){
+  ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(0, H);
+  for (let sx = 0; sx <= W + 8; sx += 6){ const wx = cam.x*par + sx/sc; ctx.lineTo(sx, base - fn(wx)*sc); }
+  ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+}
+function drawSky(){
+  const Z = ZONES[T ? T.zone : 0];
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, Z.sky[0]); g.addColorStop(.42, Z.sky[1]); g.addColorStop(.72, Z.sky[2]); g.addColorStop(1, Z.sky[3]);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const sx = W*0.72, sy = (Z.bg === 'mesa' ? H*0.44 : H*0.26) - cam.y*0.03, sr = Math.min(W, H)*(Z.bg === 'mesa' ? 0.085 : 0.06);
+  const glow = ctx.createRadialGradient(sx, sy, sr*0.6, sx, sy, sr*3.2);
+  glow.addColorStop(0, 'rgba(' + Z.glow + ',.45)'); glow.addColorStop(1, 'rgba(' + Z.glow + ',0)');
+  ctx.fillStyle = glow; ctx.fillRect(sx-sr*3.2, sy-sr*3.2, sr*6.4, sr*6.4);
+  ctx.fillStyle = Z.sun; ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI*2); ctx.fill();
+  const z = cam.z, b1 = H*0.6 - cam.y*z*0.06, b2 = H*0.7 - cam.y*z*0.16;
+  if (Z.bg === 'mesa'){ layer(0.1, b1, 0.9, Z.far, SHAPES.mesaFar); layer(0.28, b2, 1.2, Z.near, SHAPES.mesaNear); }
+  else if (Z.bg === 'sea'){
+    layer(0.06, b1, 0.8, Z.far, SHAPES.island);
+    const sg = ctx.createLinearGradient(0, b1, 0, H); sg.addColorStop(0, '#4fb3d6'); sg.addColorStop(1, Z.near);
+    ctx.fillStyle = sg; ctx.fillRect(0, b1, W, H - b1);
+    ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 2; ctx.beginPath();
+    for (let k = 0; k < 14; k++){ const yy = b1 + 8 + k*k*3.2, off = ((cam.x*0.2*(1 + k*0.15) + k*97) % 180 + 180) % 180;
+      for (let xx = -off; xx < W; xx += 180){ ctx.moveTo(xx, yy); ctx.lineTo(xx + 40 + k*3, yy); } }
+    ctx.stroke();
+  } else if (Z.bg === 'canopy'){ layer(0.1, b1, 0.9, Z.far, SHAPES.canopyFar); layer(0.28, b2, 1.2, Z.near, SHAPES.canopyNear); }
+  else { layer(0.08, b1, 0.9, Z.far, SHAPES.peaksFar); layer(0.28, b2, 1.2, Z.near, SHAPES.pines); }
+}
+
+function drawWorld(){
+  const Z = ZONES[T.zone], z = cam.z, ox = W*0.42 - cam.x*z, oy = H*0.56 - cam.y*z;
+  ctx.setTransform(DPR*z, 0, 0, DPR*z, DPR*ox, DPR*oy);
+  const x0 = cam.x - W*0.42/z - 60, x1 = cam.x + W*0.58/z + 60, bottom = (H - oy)/z + 40;
+  const p = T.pts, i0 = Math.max(0, lowerIdx(x0)), i1 = Math.min(p.length-1, lowerIdx(x1)+1);
+  ctx.beginPath(); ctx.moveTo(p[i0][0], p[i0][1]);
+  for (let i = i0+1; i <= i1; i++) ctx.lineTo(p[i][0], p[i][1]);
+  ctx.lineTo(p[i1][0], bottom); ctx.lineTo(p[i0][0], bottom); ctx.closePath();
+  const gr = ctx.createLinearGradient(0, cam.y - 200, 0, cam.y + 500);
+  gr.addColorStop(0, Z.fillA); gr.addColorStop(1, Z.fillB); ctx.fillStyle = gr; ctx.fill();
+  const top = () => { ctx.beginPath(); ctx.moveTo(p[i0][0], p[i0][1]); for (let i = i0+1; i <= i1; i++) ctx.lineTo(p[i][0], p[i][1]); };
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  ctx.save(); ctx.translate(0, 16); top(); ctx.strokeStyle = 'rgba(30,14,8,.16)'; ctx.lineWidth = 12; ctx.stroke(); ctx.restore();
+  ctx.save(); ctx.translate(0, 34); top(); ctx.strokeStyle = 'rgba(255,240,220,.07)'; ctx.lineWidth = 6; ctx.stroke(); ctx.restore();
+  top(); ctx.strokeStyle = Z.lip; ctx.lineWidth = Z.bg === 'canopy' ? 8 : 6; ctx.stroke();
+  ctx.save(); ctx.translate(0, -2.5); top(); ctx.strokeStyle = Z.hi; ctx.lineWidth = 1.5; ctx.stroke(); ctx.restore();
+  // hazard pools
+  const now = performance.now()/600;
+  for (const h of T.hazards){ if (h.x1 < x0 || h.x0 > x1) continue;
+    ctx.fillStyle = Z.haz; ctx.beginPath(); ctx.moveTo(h.x0+1, h.y);
+    for (let x = h.x0+1; x <= h.x1; x += 6) ctx.lineTo(x, h.y - 26 + Math.sin(x*0.08 + now)*2);
+    ctx.lineTo(h.x1, h.y); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = Z.hazHi; ctx.lineWidth = 1.5; ctx.beginPath();
+    for (let x = h.x0+1; x <= h.x1; x += 6){ const yy = h.y - 26 + Math.sin(x*0.08 + now)*2; x === h.x0+1 ? ctx.moveTo(x, yy) : ctx.lineTo(x, yy); }
+    ctx.stroke();
+  }
+  T.cps.forEach((c, k) => { if (c.x < x0 || c.x > x1) return; const gy = heightAt(c.x);
+    ctx.strokeStyle = '#f2e6c9'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(c.x, gy); ctx.lineTo(c.x, gy - 92); ctx.stroke();
+    ctx.fillStyle = k <= cpIdx ? '#25b3a1' : '#ffcc4d'; ctx.beginPath(); ctx.moveTo(c.x, gy-92); ctx.lineTo(c.x+34, gy-82); ctx.lineTo(c.x, gy-70); ctx.closePath(); ctx.fill(); });
+  drawGate(T.startX - 30, false); drawGate(T.finishX, true);
+  for (const d of parts){ ctx.fillStyle = 'rgba(' + Z.dust + ',' + Math.max(0, d.life/80)*0.55 + ')'; ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI*2); ctx.fill(); }
+  if (bike) drawBike(bike);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+function drawGate(x, fin){
+  const gy = heightAt(x), hgt = fin ? 150 : 110;
+  ctx.strokeStyle = '#f2e6c9'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x, gy); ctx.lineTo(x, gy - hgt); ctx.stroke();
+  if (fin){ const s = 9; for (let r = 0; r < 4; r++) for (let c = 0; c < 7; c++){ ctx.fillStyle = (r+c) % 2 ? '#1d1430' : '#f2e6c9'; ctx.fillRect(x + c*s, gy - hgt + r*s, s, s); }
+    for (let c = 0; c < 6; c++){ ctx.fillStyle = c % 2 ? '#1d1430' : '#f2e6c9'; ctx.fillRect(x - 3, gy - c*8 - 8, 6, 8); }
+  } else { ctx.fillStyle = '#ff7a3d'; ctx.fillRect(x, gy - hgt, 40, 22); }
+}
+function drawWheel(w, a, mini){
+  const r = WR;
+  ctx.strokeStyle = '#1a1420'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(w.x, w.y, r - 2.5, 0, Math.PI*2); ctx.stroke();
+  ctx.strokeStyle = '#c9c2b0'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(w.x, w.y, r - (mini ? 7 : 6), 0, Math.PI*2); ctx.stroke();
+  ctx.lineWidth = 1.2; ctx.beginPath();
+  for (let k = 0; k < 4; k++){ const t = a + k*Math.PI/4; ctx.moveTo(w.x - Math.cos(t)*(r-6), w.y - Math.sin(t)*(r-6)); ctx.lineTo(w.x + Math.cos(t)*(r-6), w.y + Math.sin(t)*(r-6)); }
+  ctx.stroke(); ctx.fillStyle = '#c9c2b0'; ctx.beginPath(); ctx.arc(w.x, w.y, 2.4, 0, Math.PI*2); ctx.fill();
+}
+function drawBike(b){
+  const col = b.col, cls = col.cls;
+  const R = b.R, F = b.F; let dx = F.x-R.x, dy = F.y-R.y; const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
+  const ux = dy, uy = -dx; const L = (u, v) => [R.x + dx*u + ux*v, R.y + dy*u + uy*v];
+  const line = (a, c, w, cl) => { ctx.strokeStyle = cl; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(c[0], c[1]); ctx.stroke(); };
+  const poly = (ps, cl) => { ctx.fillStyle = cl; ctx.beginPath(); ctx.moveTo(...ps[0]); for (const q of ps.slice(1)) ctx.lineTo(...q); ctx.closePath(); ctx.fill(); };
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  drawWheel(R, b.rA, cls === 'mini'); drawWheel(F, b.fA, cls === 'mini');
+  line([R.x, R.y], L(22, 11), 3.5, '#3a3346');
+  line(L(9, 17), L(24, 18), 3, '#8f8a99');
+  line([F.x, F.y], L(43, 27), 3.2, '#d6d0c2');
+  if (cls === 'rally') poly([L(14,14), L(22,30), L(46,30), L(50,22), L(36,13)], col.body);          // big tank
+  else if (cls === 'mini') poly([L(18,15), L(25,25), L(42,26), L(45,21), L(34,15)], col.body);
+  else poly([L(16,14), L(25,27), L(44,28), L(48,22), L(36,14)], col.body);
+  poly([L(4,21), L(8,26), L(28,27), L(25,22)], col.trim);
+  poly([L(42,21), L(55,23), L(57,20), L(46,18)], col.body);
+  line(L(25,25), L(44,26), 1.6, col.trim);                                                           // stripe
+  line(L(cls === 'trail' ? 6 : 10, 26), L(28,28.5), 3, '#1a1420');
+  line(L(41,33), L(45,35), 3, '#1a1420');
+  if (cls === 'enduro'){ ctx.fillStyle = '#ffe27a'; ctx.beginPath(); ctx.arc(...L(48,27), 2.6, 0, Math.PI*2); ctx.fill(); }
+  if (cls === 'rally'){ poly([L(44,30), L(49,39), L(52,38), L(50,29)], 'rgba(200,230,255,.65)'); }
+  const np = L(45,25); ctx.save(); ctx.translate(np[0], np[1]); ctx.rotate(Math.atan2(dy, dx));
+  ctx.fillStyle = '#f2e6c9'; ctx.beginPath(); ctx.ellipse(0, 0, 4.5, 5.5, 0, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#1d1430'; ctx.font = '700 5px Barlow Condensed, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('27', 0, .5); ctx.restore();
+  // rider
+  const sh = b.lean*6, hip = [b.S.x + dx*sh*.4, b.S.y + dy*sh*.4], head = [b.H.x + dx*sh, b.H.y + dy*sh];
+  const shoulder = [head[0] + (hip[0]-head[0])*.32, head[1] + (hip[1]-head[1])*.32];
+  const foot = L(26, 15), hands = L(42, 34);
+  const knee = [ (hip[0]+foot[0])/2 + dx*10 + ux*3, (hip[1]+foot[1])/2 + dy*10 + uy*3 ];
+  const elbow = [ (shoulder[0]+hands[0])/2 - ux*4, (shoulder[1]+hands[1])/2 - uy*4 ];
+  line(hip, knee, 6, '#2b2340'); line(knee, foot, 5.5, '#2b2340');
+  line(foot, [foot[0]+dx*5, foot[1]+dy*5], 4, '#1a1420');
+  line(hip, shoulder, 8, col.jersey);
+  line([(hip[0]+shoulder[0])/2, (hip[1]+shoulder[1])/2], shoulder, 2.5, col.helmet);
+  line(shoulder, elbow, 4.5, col.jersey); line(elbow, hands, 4, col.jersey);
+  ctx.fillStyle = col.helmet; ctx.beginPath(); ctx.arc(head[0], head[1], 8, 0, Math.PI*2); ctx.fill();
+  const ha = Math.atan2(dy, dx);
+  ctx.fillStyle = '#1d1430'; ctx.beginPath(); ctx.arc(head[0] + dx*2.5, head[1] + dy*2.5, 5, -Math.PI/2.6 + ha, Math.PI/2.6 + ha); ctx.closePath(); ctx.fill();
+  line([head[0] + dx*4 + ux*6, head[1] + dy*4 + uy*6], [head[0] + dx*12 + ux*4, head[1] + dy*12 + uy*4], 3, col.helmet);
+  line([head[0] + dx*7 - ux*2, head[1] + dy*7 - uy*2], [head[0] + dx*10 - ux*5, head[1] + dy*10 - uy*5], 3, '#f2e6c9');
+}
+
+function updHud(){
+  if (!T || $('hud').hidden) return;
+  $('hudTime').textContent = fmt(time);
+  $('hudFlips').textContent = 'Flips ' + flips;
+  const pr = bike ? Math.max(0, Math.min(1, ((bike.R.x+bike.F.x)/2 - T.startX)/T.len)) : 0;
+  $('hudBar').style.width = (pr*100).toFixed(1) + '%';
+}
+
+// ---------- loop ----------
+let last = performance.now(), acc = 0;
+function frame(now){
+  const dt = Math.min(0.1, (now - last)/1000); last = now;
+  if (state === 'play' || state === 'crashed' || state === 'done'){
+    acc += dt; let n = 0; while (acc >= TICK && n < 14){ step(); acc -= TICK; n++; }
+  } else acc = 0;
+  if ((state === 'menu' || state === 'garage' || state === 'auth' || state === 'admin') && T){
+    cam.x += dt*90; if (cam.x > T.finishX) cam.x = 0;
+    cam.y += (heightAt(cam.x + 200) - 110 - cam.y)*Math.min(1, dt*2);
+  }
+  ctx = mainCtx; ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  drawSky(); if (T) drawWorld(); updHud();
+  requestAnimationFrame(frame);
+}
+
+// ---------- sign up / log in ----------
+let authMode = 'login';
+function setAuthMode(m){
+  authMode = m;
+  $('tabLogin').setAttribute('aria-selected', m === 'login' ? 'true' : 'false');
+  $('tabSignup').setAttribute('aria-selected', m === 'signup' ? 'true' : 'false');
+  $('authGo').textContent = m === 'login' ? 'Log in' : 'Create account';
+  $('authPass').autocomplete = m === 'login' ? 'current-password' : 'new-password';
+  $('authErr').hidden = true;
+}
+function showAuth(msg){
+  state = 'auth'; setPlayUI(false); showOnly('ovAuth'); previewZone(0);
+  if (msg) $('authMsg').textContent = msg;
+}
+function authError(text){ $('authErr').textContent = text; $('authErr').hidden = false; $('authGo').disabled = false; }
+const AUTH_ERRORS = {
+  'auth/email-already-in-use': 'That username is taken. Try another one.',
+  'auth/invalid-credential': 'Wrong username or password.',
+  'auth/wrong-password': 'Wrong username or password.',
+  'auth/user-not-found': 'Wrong username or password.',
+  'auth/weak-password': 'Your password needs at least 6 characters.',
+  'auth/too-many-requests': 'Too many tries. Wait a minute and try again.',
+  'auth/network-request-failed': "Can't reach the server. Check your internet and try again.",
+};
+async function submitAuth(e){
+  e.preventDefault();
+  const name = $('authName').value.trim(), pass = $('authPass').value;
+  if (!/^[A-Za-z0-9_]{3,16}$/.test(name)) return authError('Usernames are 3 to 16 letters, numbers or _.');
+  if (pass.length < 6) return authError('Your password needs at least 6 characters.');
+  $('authErr').hidden = true; $('authGo').disabled = true;
+  const {A, F, auth, db} = fb;
+  try {
+    if (authMode === 'signup'){
+      signingUp = true;
+      const cred = await A.createUserWithEmailAndPassword(auth, emailFor(name), pass);
+      const local = saved; // progress from playing offline on this device comes along
+      await F.setDoc(F.doc(db, 'users', cred.user.uid), {
+        name, money: local.money || 0, best: local.best || {}, bikes: local.bikes || [0], bike: local.bike || 0,
+        paints: local.paints || [0], paint: local.paint || 0, susp: local.susp || 0, unlockAll: false,
+        created: F.serverTimestamp(), lastSeen: F.serverTimestamp()});
+      signingUp = false;
+      startSession(cred.user);
+    } else {
+      await A.signInWithEmailAndPassword(auth, emailFor(name), pass);
+    }
+  } catch(err){
+    signingUp = false;
+    authError(AUTH_ERRORS[err.code] || 'Something went wrong (' + (err.code || err.message) + ').');
+  }
+  $('authGo').disabled = false;
+}
+async function startSession(u){
+  user = u; firstSnap = true;
+  const F = fb.F, ref = F.doc(fb.db, 'users', u.uid);
+  try {
+    const snap = await F.getDoc(ref);
+    if (!snap.exists()) await F.setDoc(ref, {name: u.email.split('@')[0], money: 0, best: {}, bikes: [0], bike: 0, paints: [0], paint: 0, susp: 0,
+      unlockAll: false, created: F.serverTimestamp(), lastSeen: F.serverTimestamp()});
+    else F.updateDoc(ref, {lastSeen: F.serverTimestamp()}).catch(() => {});
+  } catch(e){ return showAuth("Couldn't load your save (" + (e.code || e.message) + ')'); }
+  profileUnsub && profileUnsub();
+  profileUnsub = F.onSnapshot(ref, snap => {
+    if (!snap.exists()) return;
+    const d = snap.data();
+    saved = {v: 2, name: d.name, money: d.money || 0, best: d.best || {}, bikes: d.bikes || [0], bike: d.bike || 0,
+      paints: d.paints || [0], paint: d.paint || 0, susp: d.susp || 0, unlockAll: !!d.unlockAll};
+    // gifts from the admin
+    if (d.gift && d.gift.id){
+      const key = 'dustline.gift.' + u.uid; let seen = 0;
+      try { seen = +localStorage.getItem(key) || 0; } catch(e) {}
+      if (d.gift.id > seen){ popup(d.gift.text, true); try { localStorage.setItem(key, String(d.gift.id)); } catch(e) {} }
+    }
+    if (firstSnap){ firstSnap = false; applyLoadout(); toMenu(); }
+    else if (state === 'menu') renderMenu();
+    else if (state === 'garage') renderGarage();
+  }, e => console.warn('Profile listener', e));
+}
+async function logOut(){
+  profileUnsub && profileUnsub(); profileUnsub = null;
+  await fb.A.signOut(fb.auth);
+}
+async function boot(){
+  setAuthMode('login');
+  try { await initCloud(); }
+  catch(e){
+    // no database here (or it is blocked): play with a save on this device
+    if (FIREBASE_CONFIG) { showAuth("Online accounts can't load here, so your progress saves on this device only."); $('authForm').hidden = true;
+      document.querySelector('#ovAuth .tabs').hidden = true; $('authOffline').hidden = false; }
+    else toMenu();
+    return;
+  }
+  fb.A.onAuthStateChanged(fb.auth, u => {
+    if (signingUp) return;
+    if (u) startSession(u);
+    else { user = null; saved = {v: 2, money: 0, best: {}, bikes: [0], bike: 0, paints: [0], paint: 0, susp: 0}; showAuth('Log in to keep your coins and bikes on any device.'); }
+  });
+}
+$('tabLogin').addEventListener('click', () => setAuthMode('login'));
+$('tabSignup').addEventListener('click', () => setAuthMode('signup'));
+$('authForm').addEventListener('submit', submitAuth);
+$('authOffline').addEventListener('click', () => toMenu());
+$('logOut').addEventListener('click', logOut);
+
+// ---------- admin panel ----------
+let players = [], admSel = null, admForm = {amt: 500, bike: 1, paint: 1, susp: 1};
+const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const when = ts => { if (!ts || !ts.toDate) return '—'; const d = ts.toDate(), mins = (Date.now() - d)/60000;
+  if (mins < 2) return 'Online now'; if (mins < 60) return Math.round(mins) + ' min ago'; if (mins < 1440) return Math.round(mins/60) + ' h ago';
+  return d.toLocaleDateString('en-US', {month: 'short', day: 'numeric'}); };
+function openAdmin(){
+  if (!isAdmin()) return;
+  state = 'admin'; showOnly('ovAdmin');
+  const F = fb.F;
+  adminUnsub && adminUnsub();
+  adminUnsub = F.onSnapshot(F.collection(fb.db, 'users'), qs => {
+    players = qs.docs.map(d => ({uid: d.id, ...d.data()}));
+    players.sort((a, b) => ((b.lastSeen && b.lastSeen.toMillis()) || 0) - ((a.lastSeen && a.lastSeen.toMillis()) || 0));
+    renderAdmin();
+  }, e => { $('admCount').textContent = "Couldn't load players (" + e.code + '). Check the database rules.'; });
+}
+function closeAdmin(){ adminUnsub && adminUnsub(); adminUnsub = null; toMenu(menuZone); }
+function renderAdmin(){
+  $('admCount').textContent = players.length + (players.length === 1 ? ' player' : ' players');
+  const q = $('admSearch').value.trim().toLowerCase(), list = $('admList'); list.innerHTML = '';
+  for (const p of players){
+    if (q && !String(p.name || '').toLowerCase().includes(q)) continue;
+    const b = document.createElement('button'); b.className = 'prow'; b.setAttribute('aria-pressed', p.uid === admSel ? 'true' : 'false');
+    b.innerHTML = '<span class="pn">' + esc(p.name || '?') + '</span><span class="pm">$' + Math.round(p.money || 0).toLocaleString('en-US') + '</span>' +
+      '<span class="ps">' + when(p.lastSeen) + ' · joined ' + when(p.created) + '</span>';
+    b.addEventListener('click', () => { admSel = p.uid; renderAdmin(); });
+    list.appendChild(b);
+  }
+  renderAdminDetail();
+}
+function renderAdminDetail(){
+  const p = players.find(x => x.uid === admSel), box = $('admDetail');
+  if (!p){ box.innerHTML = '<p class="gnote">Pick a player on the left to give or take coins, bikes and paint jobs.</p>'; return; }
+  const bikes = p.bikes || [0], paints = p.paints || [0], cleared = Object.keys(p.best || {}).length;
+  const opt = (arr, owned, sel) => arr.map((x, i) => '<option value="' + i + '"' + (i === sel ? ' selected' : '') + '>' + esc(x.name) + (owned.includes(i) ? ' (owned)' : '') + '</option>').join('');
+  box.innerHTML =
+    '<h3>' + esc(p.name || '?') + '</h3>' +
+    '<div class="facts">' +
+      '<div><span>Coins</span><b>$' + Math.round(p.money || 0).toLocaleString('en-US') + '</b></div>' +
+      '<div><span>Bikes</span><b>' + bikes.length + ' / ' + BIKES.length + '</b></div>' +
+      '<div><span>Paint jobs</span><b>' + paints.length + ' / ' + PAINTS.length + '</b></div>' +
+      '<div><span>Suspension</span><b>' + esc((SUSP[p.susp || 0] || SUSP[0]).name) + '</b></div>' +
+      '<div><span>Tracks cleared</span><b>' + cleared + ' / ' + NTRACKS + (p.unlockAll ? ' (all open)' : '') + '</b></div>' +
+      '<div><span>Riding</span><b>' + esc((BIKES[p.bike || 0] || BIKES[0]).name) + '</b></div>' +
+      '<div><span>Last seen</span><b>' + when(p.lastSeen) + '</b></div>' +
+      '<div><span>Joined</span><b>' + when(p.created) + '</b></div>' +
+    '</div>' +
+    '<div class="act"><span>Coins</span><div class="line"><input id="admAmt" type="number" min="0" step="100" value="' + admForm.amt + '" aria-label="Amount">' +
+      '<button class="btn go small" data-a="give">Give</button><button class="btn small" data-a="take">Take</button><button class="btn ghost small" data-a="set">Set to</button></div></div>' +
+    '<div class="act"><span>Bikes</span><div class="line"><select id="admBike" aria-label="Bike">' + opt(BIKES, bikes, admForm.bike) + '</select>' +
+      '<button class="btn go small" data-a="bikeGive">Give</button><button class="btn small" data-a="bikeTake">Take</button><button class="btn ghost small" data-a="bikeAll">Give all bikes</button></div></div>' +
+    '<div class="act"><span>Paint jobs</span><div class="line"><select id="admPaint" aria-label="Paint job">' + opt(PAINTS, paints, admForm.paint) + '</select>' +
+      '<button class="btn go small" data-a="paintGive">Give</button><button class="btn small" data-a="paintTake">Take</button><button class="btn ghost small" data-a="paintAll">Give all paints</button></div></div>' +
+    '<div class="act"><span>Suspension</span><div class="line"><select id="admSusp" aria-label="Suspension">' + SUSP.map((x, i) => '<option value="' + i + '"' + (i === admForm.susp ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>' +
+      '<button class="btn go small" data-a="susp">Set</button></div></div>' +
+    '<div class="act"><span>Tracks</span><div class="line">' + (p.unlockAll ? '<button class="btn small" data-a="lock">Lock tracks again</button>' : '<button class="btn go small" data-a="unlock">Unlock every track</button>') + '</div></div>' +
+    '<p class="status" id="admStatus" aria-live="polite"></p>';
+  $('admAmt').addEventListener('input', e => { admForm.amt = Math.max(0, Math.floor(+e.target.value || 0)); });
+  $('admBike').addEventListener('change', e => { admForm.bike = +e.target.value; });
+  $('admPaint').addEventListener('change', e => { admForm.paint = +e.target.value; });
+  $('admSusp').addEventListener('change', e => { admForm.susp = +e.target.value; });
+  box.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => adminAction(p, b.dataset.a)));
+}
+function adminAction(p, a){
+  const F = fb.F, amt = admForm.amt, bk = BIKES[admForm.bike], pt = PAINTS[admForm.paint], sp = SUSP[admForm.susp];
+  const cur = p.money || 0, bikes = p.bikes || [0], paints = p.paints || [0];
+  let u = null, msg = '', gift = '';
+  if (a === 'give'){ u = {money: F.increment(amt)}; msg = 'Gave $' + amt + ' to ' + p.name + '.'; gift = 'An admin gave you $' + amt.toLocaleString('en-US') + '!'; }
+  if (a === 'take'){ const t = Math.min(cur, amt); u = {money: Math.max(0, cur - amt)}; msg = 'Took $' + t + ' from ' + p.name + '.'; }
+  if (a === 'set'){ u = {money: amt}; msg = p.name + ' now has $' + amt + '.'; }
+  if (a === 'bikeGive'){ u = {bikes: F.arrayUnion(bk.i)}; msg = 'Gave ' + bk.name + ' to ' + p.name + '.'; gift = 'An admin gave you the ' + bk.name + '!'; }
+  if (a === 'bikeTake'){ if (bk.i === 0) msg = 'Everyone keeps the starter bike.'; else { u = {bikes: F.arrayRemove(bk.i)}; if (p.bike === bk.i) u.bike = 0; msg = 'Took ' + bk.name + ' from ' + p.name + '.'; } }
+  if (a === 'bikeAll'){ u = {bikes: BIKES.map(b => b.i)}; msg = 'Gave every bike to ' + p.name + '.'; gift = 'An admin gave you every bike!'; }
+  if (a === 'paintGive'){ u = {paints: F.arrayUnion(admForm.paint)}; msg = 'Gave ' + pt.name + ' to ' + p.name + '.'; gift = 'An admin gave you the ' + pt.name + ' paint job!'; }
+  if (a === 'paintTake'){ if (admForm.paint === 0) msg = 'Everyone keeps factory colours.'; else { u = {paints: F.arrayRemove(admForm.paint)}; if (p.paint === admForm.paint) u.paint = 0; msg = 'Took ' + pt.name + ' from ' + p.name + '.'; } }
+  if (a === 'paintAll'){ u = {paints: PAINTS.map((_, i) => i)}; msg = 'Gave every paint job to ' + p.name + '.'; gift = 'An admin gave you every paint job!'; }
+  if (a === 'susp'){ u = {susp: admForm.susp}; msg = p.name + ' now has ' + sp.name + ' suspension.'; gift = 'An admin set your suspension to ' + sp.name + '!'; }
+  if (a === 'unlock'){ u = {unlockAll: true}; msg = 'Every track is open for ' + p.name + '.'; gift = 'An admin unlocked every track for you!'; }
+  if (a === 'lock'){ u = {unlockAll: false}; msg = p.name + "'s tracks are back to normal."; }
+  if (!u){ $('admStatus').textContent = msg; return; }
+  if (gift) u.gift = {id: Date.now(), text: gift};
+  F.updateDoc(F.doc(fb.db, 'users', p.uid), u)
+    .then(() => { const s = $('admStatus'); if (s) s.textContent = msg; })
+    .catch(e => { const s = $('admStatus'); if (s){ s.textContent = 'That didn’t work (' + e.code + ').'; s.style.color = '#b3261e'; } });
+}
+$('openAdmin').addEventListener('click', openAdmin);
+$('admClose').addEventListener('click', closeAdmin);
+$('admSearch').addEventListener('input', renderAdmin);
+
+if (window.__DL_TEST) window.__DL = {startLevel, step, keys, PH, BIKES, SUSP, TRACK_DATA, get bike(){return bike}, get state(){return state}, get time(){return time}, get T(){return T}, get flips(){return flips}, heightAt, buildLevel};
+boot();
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

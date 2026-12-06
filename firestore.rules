@@ -1,0 +1,21 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() { return signedIn() && request.auth.token.email == 'ADMIN_NAME@dustline.game'; }
+    function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
+
+    match /users/{uid} {
+      // players can read their own save; only the admin can see everyone
+      allow get: if isOwner(uid) || isAdmin();
+      allow list: if isAdmin();
+      // a player can only create their own save, using their own username
+      allow create: if isOwner(uid) && request.resource.data.name.lower() + '@dustline.game' == request.auth.token.email;
+      // players can update their own save but not their name or admin gifts
+      allow update: if isAdmin() || (isOwner(uid)
+        && request.resource.data.name == resource.data.name
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['gift', 'unlockAll']));
+      allow delete: if isAdmin();
+    }
+  }
+}

@@ -1119,13 +1119,12 @@ async function startSession(u){
   const F = fb.F, ref = F.doc(fb.db, 'users', u.uid);
   try {
     const snap = await F.getDoc(ref);
-    if (!snap.exists()) await F.setDoc(ref, {name: u.email.split('@')[0], money: 0, best: {}, bikes: [0], bike: 0, paints: [0], paint: 0, susp: 0,
-      unlockAll: false, created: F.serverTimestamp(), lastSeen: F.serverTimestamp()});
-    else F.updateDoc(ref, {lastSeen: F.serverTimestamp()}).catch(() => {});
+    if (!snap.exists()){ await logOut(); return showAuth('That account was removed by an admin.'); }
+    F.updateDoc(ref, {lastSeen: F.serverTimestamp()}).catch(() => {});
   } catch(e){ return showAuth("Couldn't load your save (" + (e.code || e.message) + ')'); }
   profileUnsub && profileUnsub();
   profileUnsub = F.onSnapshot(ref, snap => {
-    if (!snap.exists()) return;
+    if (!snap.exists()){ logOut(); return showAuth('That account was removed by an admin.'); }
     const d = snap.data();
     saved = {v: 2, name: d.name, money: d.money || 0, best: d.best || {}, bikes: d.bikes || [0], bike: d.bike || 0,
       paints: d.paints || [0], paint: d.paint || 0, susp: d.susp || 0, unlockAll: !!d.unlockAll};

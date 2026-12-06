@@ -456,6 +456,11 @@ const ULT = BIKES[BIKES.length - 1];
 ULT.vmax = Math.max(...BIKES.map(b => b.vmax)) + 0.12;
 ULT.gas  = Math.max(...BIKES.map(b => b.gas))  + 0.004;
 ULT.air  = Math.max(...BIKES.map(b => b.air))  + 0.02;
+// Solar Flare is the close runner-up: a hair behind Comet X in every stat
+const RIVAL = BIKES[BIKES.length - 2];
+RIVAL.vmax = ULT.vmax - 0.03;
+RIVAL.gas  = ULT.gas  - 0.001;
+RIVAL.air  = ULT.air  - 0.006;
 const PAINTS = [
  {name:'Factory colours', price:0},
  {name:'Desert Sun', body:'#ff7a3d', trim:'#1d1430', jersey:'#f2e6c9', helmet:'#ff7a3d', price:150},

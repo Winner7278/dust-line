@@ -2,7 +2,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
-    function isAdmin() { return signedIn() && request.auth.token.email == 'ADMIN_NAME@dustline.game'; }
+    function isAdmin() { return signedIn() && request.auth.token.email == 'winner7278@dustline.game'; }
     function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
 
     match /users/{uid} {

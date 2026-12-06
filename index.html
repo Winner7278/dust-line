@@ -451,6 +451,11 @@ const BIKES = BIKE_LIST.map(([name, cls, c1, c2], i) => {
     air:  0.20 + 0.07*t + tr.h*0.008,
     price: i === 0 ? 0 : Math.round(100*Math.pow(1.21, i)/10)*10};
 });
+// Comet X (the last, priciest bike) is the ultimate ride: best top speed, acceleration and air of any bike
+const ULT = BIKES[BIKES.length - 1];
+ULT.vmax = Math.max(...BIKES.map(b => b.vmax)) + 0.12;
+ULT.gas  = Math.max(...BIKES.map(b => b.gas))  + 0.004;
+ULT.air  = Math.max(...BIKES.map(b => b.air))  + 0.02;
 const PAINTS = [
  {name:'Factory colours', price:0},
  {name:'Desert Sun', body:'#ff7a3d', trim:'#1d1430', jersey:'#f2e6c9', helmet:'#ff7a3d', price:150},
